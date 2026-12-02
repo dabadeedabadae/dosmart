@@ -15,21 +15,31 @@ class LetterController extends Controller
     public function index(Request $request)
     {
         $status = $request->validate(['status' => 'nullable|in:'.implode(',', array_keys(Letter::STATUSES))])['status'] ?? 'new';
-        $letters = Letter::with(['prisoner.institution'])->withCount('photos')->where('status', $status)
+        $letters = Letter::with(['prisoner.institution'])->where('status', $status)
             ->orderBy('id', in_array($status, ['new', 'paid', 'printed'], true) ? 'asc' : 'desc')->paginate(30)->withQueryString();
 
         return response()->view('admin.letters.index', [
-            'letters' => $letters, 'status' => $status, 'price' => Setting::letterPriceTenge(),
+            'letters' => $letters, 'status' => $status, 'rules' => Setting::letterRules(),
             'counts' => Letter::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
         ])->header('Cache-Control', 'private, no-store');
     }
 
     public function price(Request $request)
     {
-        $data = $request->validate(['price' => 'required|integer|min:0|max:100000']);
-        Setting::put(Setting::LETTER_PRICE, (string) $data['price']);
+        $money = 'required|integer|min:0|max:100000';
+        $data = $request->validate([
+            'sheet' => $money, 'photo' => $money, 'send' => $money,
+            'max_photos' => 'required|integer|min:1|max:10',
+            'chars_per_sheet' => 'required|integer|min:1|max:100000',
+        ]);
+        foreach ([Setting::LETTER_SHEET => 'sheet', Setting::LETTER_PHOTO => 'photo', Setting::LETTER_SEND => 'send',
+            Setting::LETTER_MAX_PHOTOS => 'max_photos', Setting::LETTER_CHARS_PER_SHEET => 'chars_per_sheet'] as $key => $field) {
+            Setting::put($key, (string) $data[$field]);
+        }
+        $tenge = fn (int $v) => number_format($v, 0, ',', ' ').' ₸';
 
-        return back()->with('success', 'Цена письма: '.number_format($data['price'], 0, ',', ' ').' ₸. Действует для новых писем.');
+        return back()->with('success', 'Цены писем: лист '.$tenge($data['sheet']).', фото '.$tenge($data['photo'])
+            .', отправка '.$tenge($data['send']).'. Действуют для новых писем.');
     }
 
     public function pay(Request $request, Letter $letter)
@@ -46,7 +56,7 @@ class LetterController extends Controller
     {
         abort_if(in_array($letter->status, ['new', 'rejected'], true), 409, 'Сначала сверьте оплату.');
 
-        return response()->view('admin.letters.print', ['letter' => $letter->load(['prisoner.institution', 'photos'])])
+        return response()->view('admin.letters.print', ['letter' => $letter->load(['prisoner.institution', 'photos' => fn ($q) => $q->orderBy('id')])])
             ->header('Cache-Control', 'private, no-store');
     }
 

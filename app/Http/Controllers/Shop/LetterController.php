@@ -12,39 +12,65 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Письмо близкому: родственник пишет на сайте и оплачивает, DoSmart печатает и передаёт в учреждение. */
+/**
+ * Письмо близкому: родственник набирает текст и/или фотографирует рукописное письмо, оплачивает,
+ * DoSmart печатает и передаёт в учреждение.
+ */
 class LetterController extends Controller
 {
-    public function form()
+    public function form(Request $request)
     {
         return response()->view('shop.letter', [
             'institutions' => Institution::where('is_active', true)->orderBy('name')->get(),
-            'price' => Setting::letterPriceTenge(),
+            'rules' => Setting::letterRules(),
             'kaspiUrl' => config('pilot.kaspi_url'),
+            // «Ответить» со страницы входящего письма подставляет учреждение и ФИО.
+            'prefill' => [
+                'institution_id' => (int) $request->query('institution_id') ?: null,
+                'prisoner_name' => mb_substr((string) $request->query('prisoner_name'), 0, 255),
+            ],
         ])->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
     }
 
     public function store(Request $request, PrisonerAccounts $accounts)
     {
-        $request->merge(['sender_phone' => '+'.preg_replace('/\D/', '', (string) $request->input('sender_phone'))]);
+        $rules = Setting::letterRules();
+        $max = $rules['max_photos'];
+        $maxChars = $rules['chars_per_sheet'] * Letter::MAX_SHEETS;
+        $request->merge([
+            'sender_phone' => '+'.preg_replace('/\D/', '', (string) $request->input('sender_phone')),
+            'body' => str_replace("\r\n", "\n", trim((string) $request->input('body'))),
+        ]);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'prisoner_name' => 'required|string|min:3|max:255',
             'sender_name' => 'required|string|min:3|max:255',
             'sender_phone' => ['required', 'regex:/^\+7[0-9]{10}$/'],
-            'body' => 'required|string|min:10|max:'.Letter::MAX_CHARS,
-            'photos' => 'nullable|array|max:'.Letter::MAX_PHOTOS,
+            'body' => 'nullable|string|max:'.$maxChars,
+            'pages' => 'nullable|array|max:'.$max,
+            'pages.*' => 'file|mimes:jpg,jpeg,png,webp|max:5120',
+            'photos' => 'nullable|array|max:'.$max,
             'photos.*' => 'file|mimes:jpg,jpeg,png,webp|max:5120',
             'rules' => 'accepted',
         ], [
             'sender_phone.regex' => 'Укажите номер WhatsApp в формате +7 705 621 8748.',
             'rules.accepted' => 'Подтвердите, что согласны с правилами.',
-            'body.max' => 'Письмо — не больше одной страницы ('.Letter::MAX_CHARS.' знаков).',
-            'body.required' => 'Напишите текст письма.',
-            'photos.max' => 'Можно приложить не больше '.Letter::MAX_PHOTOS.' фото.',
+            'body.max' => 'Текст — не больше '.Letter::MAX_SHEETS.' листов ('.$maxChars.' знаков).',
+            'pages.max' => 'Можно приложить не больше '.$max.' фото.',
+            'photos.max' => 'Можно приложить не больше '.$max.' фото.',
+            'pages.*.mimes' => 'Фото — в формате JPG, PNG или WEBP.',
             'photos.*.mimes' => 'Фото — в формате JPG, PNG или WEBP.',
+            'pages.*.max' => 'Каждое фото — не больше 5 МБ.',
             'photos.*.max' => 'Каждое фото — не больше 5 МБ.',
         ]);
+        $pages = $request->file('pages', []);
+        $photos = $request->file('photos', []);
+        if (($data['body'] ?? '') === '' && $pages === []) {
+            throw ValidationException::withMessages(['body' => 'Напишите текст или приложите фото письма.']);
+        }
+        if (count($pages) + count($photos) > $max) {
+            throw ValidationException::withMessages(['photos' => 'Можно приложить не больше '.$max.' фото вместе со страницами письма.']);
+        }
         $institution = Institution::whereKey($data['institution_id'])->where('is_active', true)->first();
         $found = $institution ? $accounts->recipientByName($institution->id, $data['prisoner_name']) : collect();
         if ($found->count() !== 1) {
@@ -52,13 +78,18 @@ class LetterController extends Controller
                 ? 'В учреждении несколько человек с такими ФИО. Напишите нам в WhatsApp.'
                 : 'Такого человека нет в списке учреждения. Проверьте ФИО — полностью, как в документах.']);
         }
-        $letter = DB::transaction(function () use ($found, $data, $request) {
+        $body = $data['body'] ?? '';
+        $quote = Letter::quote(Letter::chars($body), count($pages) + count($photos), $rules);
+        $letter = DB::transaction(function () use ($found, $data, $body, $quote, $pages, $photos) {
             $letter = Prisoner::findOrFail($found->first()->id)->letters()->create([
-                'sender_name' => trim($data['sender_name']), 'sender_phone' => $data['sender_phone'],
-                'body' => trim($data['body']), 'price_minor' => Setting::letterPriceTenge() * 100, 'consented_at' => now(),
+                'sender_name' => trim($data['sender_name']), 'sender_phone' => $data['sender_phone'], 'body' => $body,
+                'sheets' => $quote['sheets'], 'photos_count' => $quote['photos'], 'price_minor' => $quote['total_minor'],
+                'consented_at' => now(),
             ]);
-            foreach ($request->file('photos', []) as $photo) {
-                $letter->photos()->create(['mime' => $photo->getMimeType(), 'data' => base64_encode($photo->get())]);
+            foreach ([['letter_page', $pages], ['photo', $photos]] as [$kind, $files]) {
+                foreach ($files as $file) {
+                    $letter->photos()->create(['kind' => $kind, 'mime' => $file->getMimeType(), 'data' => base64_encode($file->get())]);
+                }
             }
 
             return $letter;
