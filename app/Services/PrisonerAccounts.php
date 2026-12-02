@@ -289,8 +289,10 @@ class PrisonerAccounts
             return null;
         }
         $month = now('Asia/Almaty')->startOfMonth();
-        $norm = $institution->parcel_limits_mrp[$month->year][$prisoner->condition] ?? null;
-        $rate = $institution->parcel_mrp_rates[$month->year] ?? null;
+        // Как в monthlyLimit: если на новый год нормы или МРП ещё не введены, берём прошлый год (и МРП из config),
+        // чтобы 1 января заказы не блокировались, пока сотрудник не обновил настройки.
+        $norm = self::forYear($institution->parcel_limits_mrp, $month->year)[$prisoner->condition] ?? null;
+        $rate = self::mrpRate($institution, $month->year);
         $used = $this->countedParcels($prisoner, $month, $month->copy()->addMonth())
             ->when($exceptOrder, fn ($query, $id) => $query->whereKeyNot($id))->sum('subtotal');
 

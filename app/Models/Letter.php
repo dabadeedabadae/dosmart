@@ -21,6 +21,9 @@ class Letter extends Model
     /** Статусы писем от осуждённых: оплачено — значит, открыто родственнику. */
     public const INCOMING_STATUSES = ['new' => 'Ждёт оплаты', 'paid' => 'Оплачено — открыто', 'rejected' => 'Отклонено'];
 
+    /** Сколько дней храним текст и фото: после доставки (to_prisoner) или оплаты (from_prisoner). */
+    public const KEEP_DAYS = 90;
+
     /** Больше 10 листов набранного текста не принимаем. */
     public const MAX_SHEETS = 10;
 
@@ -30,7 +33,32 @@ class Letter extends Model
     protected $hidden = ['access_token_hash'];
 
     protected $casts = ['price_minor' => 'integer', 'sheets' => 'integer', 'photos_count' => 'integer',
-        'paid_at' => 'datetime', 'printed_at' => 'datetime', 'delivered_at' => 'datetime', 'consented_at' => 'datetime'];
+        'paid_at' => 'datetime', 'printed_at' => 'datetime', 'delivered_at' => 'datetime', 'consented_at' => 'datetime',
+        'purged_at' => 'datetime'];
+
+    /**
+     * Удаляет текст и фото писем старше срока хранения. Номер, суммы, даты, ФИО остаются для отчёта.
+     * Возвращает число очищенных писем.
+     */
+    public static function purgeExpired(): int
+    {
+        $before = now()->subDays(self::KEEP_DAYS);
+        $count = 0;
+        static::whereNull('purged_at')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('direction', 'to_prisoner')->where('status', 'delivered')->where('delivered_at', '<=', $before))
+                ->orWhere(fn ($q) => $q->where('direction', 'from_prisoner')->where('status', 'paid')->where('paid_at', '<=', $before)))
+            ->chunkById(100, function ($letters) use (&$count) {
+                foreach ($letters as $letter) {
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($letter) {
+                        $letter->photos()->delete();
+                        $letter->forceFill(['body' => '', 'purged_at' => now()])->save();
+                    });
+                    $count++;
+                }
+            });
+
+        return $count;
+    }
 
     /**
      * Цена письма: листы × цена листа + фото × цена фото + отправка. Одна формула для сайта, админки и тестов.

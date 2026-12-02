@@ -29,6 +29,12 @@ Artisan::command('limits:snapshot', function (PrisonerAccounts $accounts) {
 })->purpose('Сохранить лимит текущего месяца для переноса остатка');
 Schedule::command('limits:snapshot')->dailyAt('00:10')->timezone('Asia/Almaty')->withoutOverlapping();
 
+// Письма храним 90 дней после доставки (родственников) или оплаты (от осуждённых), потом удаляем текст и фото.
+Artisan::command('letters:prune', function () {
+    $this->info('Очищено писем: '.App\Models\Letter::purgeExpired());
+})->purpose('Удалить текст и фото писем старше 90 дней');
+Schedule::command('letters:prune')->dailyAt('03:20')->timezone('Asia/Almaty')->withoutOverlapping();
+
 Artisan::command('admin:create {username}', function () {
     $username = $this->argument('username');
     if (! preg_match('/^[a-zA-Z0-9_.-]{3,50}$/', $username)) {

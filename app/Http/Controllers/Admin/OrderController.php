@@ -7,6 +7,7 @@ use App\Models\Institution;
 use App\Models\Order;
 use App\Models\OrderDraft;
 use App\Services\OrderChanges;
+use App\Services\PaymentReferences;
 use App\Services\PilotCheckout;
 use App\Services\PrisonerAccounts;
 use Illuminate\Http\Request;
@@ -123,7 +124,8 @@ class OrderController extends Controller
                 if (! $request->boolean('payment_verified') || empty($data['payment_reference'])) {
                     throw ValidationException::withMessages(['payment_verified' => 'Сверьте сумму, время и комментарий в Kaspi Pay. Укажите идентификатор платежа и подтвердите проверку.']);
                 }
-                $changes += ['payment_status' => 'paid', 'paid_at' => now(), 'kaspi_transaction_id' => $data['payment_reference']];
+                app(PaymentReferences::class)->assertUnused($data['payment_reference'], ['orders', $order->id]);
+                $changes += ['payment_status' => 'paid', 'paid_at' => now(), 'kaspi_transaction_id' => PaymentReferences::normalize($data['payment_reference'])];
                 $comment .= ' · Платёж проверен в Kaspi Pay';
             }
             if ($next === 'refunded') {

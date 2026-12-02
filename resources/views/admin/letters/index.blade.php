@@ -68,6 +68,7 @@
                 @endif
                 Создано {{ $letter->created_at->timezone('Asia/Almaty')->format('d.m.Y H:i') }}@if($letter->paid_at) · оплачено {{ $letter->paid_at->timezone('Asia/Almaty')->format('d.m.Y H:i') }} ({{ $letter->payment_reference }})@endif @if($letter->delivered_at) · доставлено {{ $letter->delivered_at->timezone('Asia/Almaty')->format('d.m.Y H:i') }}@endif</p>
                 @if($letter->body !== '')<details><summary>Текст письма ({{ mb_strlen($letter->body) }} знаков)</summary><p style="white-space:pre-wrap">{{ $letter->body }}</p></details>@endif
+                @if($letter->purged_at)<p class="limits-muted">Текст и фото удалены по сроку хранения {{ $letter->purged_at->timezone('Asia/Almaty')->format('d.m.Y') }}.</p>@endif
                 @if($letter->status === 'rejected')<p class="limits-muted">Причина отказа: {{ $letter->reject_reason }}</p>@endif
             </div>
             <div>

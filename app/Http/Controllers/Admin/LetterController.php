@@ -7,6 +7,7 @@ use App\Models\Institution;
 use App\Models\Letter;
 use App\Models\Prisoner;
 use App\Models\Setting;
+use App\Services\PaymentReferences;
 use App\Services\PrisonerAccounts;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -150,8 +151,9 @@ class LetterController extends Controller
     public function pay(Request $request, Letter $letter)
     {
         $data = $request->validate(['payment_reference' => 'required|string|max:100', 'payment_verified' => 'accepted']);
+        app(PaymentReferences::class)->assertUnused($data['payment_reference'], ['letters', $letter->id]);
         $this->move($letter, 'new', 'paid', fn () => [
-            'payment_reference' => mb_strtoupper(trim($data['payment_reference'])), 'paid_at' => now(), 'handled_by' => $request->user()->id,
+            'payment_reference' => PaymentReferences::normalize($data['payment_reference']), 'paid_at' => now(), 'handled_by' => $request->user()->id,
         ]);
 
         return back()->with('success', 'Письмо '.$letter->number().($letter->isIncoming() ? ' оплачено — родственник видит его по ссылке.' : ' оплачено — можно печатать.'));

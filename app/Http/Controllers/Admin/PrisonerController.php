@@ -8,6 +8,7 @@ use App\Models\Institution;
 use App\Models\Prisoner;
 use App\Models\PrisonerTransfer;
 use App\Models\User;
+use App\Services\PaymentReferences;
 use App\Services\PrisonerAccounts;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
@@ -229,12 +230,13 @@ class PrisonerController extends Controller
         try {
             DB::transaction(function () use ($request, $prisoner, $data) {
                 $prisoner = Prisoner::whereKey($prisoner->id)->lockForUpdate()->firstOrFail();
+                app(PaymentReferences::class)->assertUnused($data['payment_reference']);
                 $transfer = $prisoner->transfers()->create([
                     'application_number' => $data['application_number'], 'application_date' => $data['application_date'],
                     'amount_minor' => PrisonerAccounts::minor($data['amount']), 'registered_by' => $request->user()->id,
                 ]);
                 $transfer->forceFill([
-                    'status' => 'confirmed', 'payment_reference' => mb_strtoupper(trim($data['payment_reference'])),
+                    'status' => 'confirmed', 'payment_reference' => PaymentReferences::normalize($data['payment_reference']),
                     'confirmed_by' => $request->user()->id, 'confirmed_at' => now(),
                 ])->save();
                 $prisoner->increment('balance_minor', $transfer->amount_minor);
@@ -354,13 +356,14 @@ class PrisonerController extends Controller
                 if ($room['count_left'] === 0 || ($room['amount_left_minor'] !== null && PrisonerAccounts::minor($data['amount']) > $room['amount_left_minor'])) {
                     throw ValidationException::withMessages(['payment_reference' => 'Превышен лимит ст. 108 УИК: не больше 2 переводов и 20 МРП в месяц. Отклоните заявку и верните деньги отправителю.']);
                 }
+                app(PaymentReferences::class)->assertUnused($data['payment_reference']);
                 $transfer = $prisoner->transfers()->create([
                     'application_number' => $deposit->number(), 'source' => 'relative', 'sender_name' => $deposit->sender_name,
                     'application_date' => $deposit->created_at->timezone('Asia/Almaty')->toDateString(),
                     'amount_minor' => PrisonerAccounts::minor($data['amount']), 'registered_by' => $request->user()->id,
                 ]);
                 $transfer->forceFill([
-                    'status' => 'confirmed', 'payment_reference' => mb_strtoupper(trim($data['payment_reference'])),
+                    'status' => 'confirmed', 'payment_reference' => PaymentReferences::normalize($data['payment_reference']),
                     'confirmed_by' => $request->user()->id, 'confirmed_at' => now(),
                 ])->save();
                 $prisoner->increment('balance_minor', $transfer->amount_minor);
@@ -491,8 +494,9 @@ class PrisonerController extends Controller
                 }
                 $actor = $request->user()->id;
                 if ($target === 'confirmed' && $transfer->status === 'pending') {
+                    app(PaymentReferences::class)->assertUnused($data['payment_reference'], ['prisoner_transfers', $transfer->id]);
                     $transfer->forceFill([
-                        'status' => $target, 'payment_reference' => mb_strtoupper($data['payment_reference']),
+                        'status' => $target, 'payment_reference' => PaymentReferences::normalize($data['payment_reference']),
                         'confirmed_by' => $actor, 'confirmed_at' => now(),
                     ])->save();
                     $prisoner->increment('balance_minor', $transfer->amount_minor);

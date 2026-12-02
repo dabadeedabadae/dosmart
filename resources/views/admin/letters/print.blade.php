@@ -39,7 +39,9 @@ body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45
         <tr><td>От кого:</td><td>{{ $letter->sender_name }}</td></tr>
         @endif
     </table>
-    @if($letter->body !== '')
+    @if($letter->purged_at)
+        <p><strong>Текст и фото удалены по сроку хранения {{ $letter->purged_at->timezone('Asia/Almaty')->format('d.m.Y') }}.</strong></p>
+    @elseif($letter->body !== '')
         <div class="body">{{ $letter->body }}</div>
     @else
         <p>Письмо написано от руки. Страниц письма: {{ $pages->count() }} — на следующих листах.</p>
