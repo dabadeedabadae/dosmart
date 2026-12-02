@@ -3,25 +3,130 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Institution;
 use App\Models\Letter;
+use App\Models\Prisoner;
 use App\Models\Setting;
+use App\Services\PrisonerAccounts;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Письма родственников: сверка оплаты → печать → передача в администрацию учреждения. */
+/**
+ * Письма. Родственников осуждённым: сверка оплаты → печать → передача в учреждение.
+ * От осуждённых: сотрудник фотографирует письмо → ссылка родственнику в WhatsApp → сверка оплаты открывает письмо.
+ */
 class LetterController extends Controller
 {
     public function index(Request $request)
     {
-        $status = $request->validate(['status' => 'nullable|in:'.implode(',', array_keys(Letter::STATUSES))])['status'] ?? 'new';
-        $letters = Letter::with(['prisoner.institution'])->where('status', $status)
-            ->orderBy('id', in_array($status, ['new', 'paid', 'printed'], true) ? 'asc' : 'desc')->paginate(30)->withQueryString();
+        $direction = $request->validate(['direction' => 'nullable|in:'.implode(',', array_keys(Letter::DIRECTIONS))])['direction'] ?? 'to_prisoner';
+        $statuses = $direction === 'from_prisoner' ? Letter::INCOMING_STATUSES : Letter::STATUSES;
+        $status = $request->validate(['status' => 'nullable|in:'.implode(',', array_keys($statuses))])['status'] ?? 'new';
+        $letters = Letter::with(['prisoner.institution'])->where('direction', $direction)->where('status', $status)
+            ->orderBy('id', in_array($status, ['new', 'paid', 'printed'], true) && $direction === 'to_prisoner' ? 'asc' : 'desc')
+            ->paginate(30)->withQueryString();
 
         return response()->view('admin.letters.index', [
-            'letters' => $letters, 'status' => $status, 'rules' => Setting::letterRules(),
-            'counts' => Letter::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'letters' => $letters, 'status' => $status, 'statuses' => $statuses, 'direction' => $direction, 'rules' => Setting::letterRules(),
+            'counts' => Letter::where('direction', $direction)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
+            'directionCounts' => Letter::where('status', 'new')->selectRaw('direction, count(*) as total')->groupBy('direction')->pluck('total', 'direction'),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Форма «Новое письмо от осуждённого». */
+    public function incomingForm(Request $request)
+    {
+        return response()->view('admin.letters.incoming', [
+            'institutions' => Institution::where('is_active', true)->orderBy('name')->get(),
+            'rules' => Setting::letterRules(),
+            'candidates' => collect(session('candidates', [])),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function incomingStore(Request $request, PrisonerAccounts $accounts)
+    {
+        $rules = Setting::letterRules();
+        $max = $rules['max_photos'];
+        $maxChars = $rules['chars_per_sheet'] * Letter::MAX_SHEETS;
+        $request->merge([
+            'relative_phone' => '+'.preg_replace('/\D/', '', (string) $request->input('relative_phone')),
+            'body' => str_replace("\r\n", "\n", trim((string) $request->input('body'))),
+        ]);
+        $data = $request->validate([
+            'institution_id' => 'required|integer',
+            'prisoner_name' => 'required|string|min:3|max:255',
+            'prisoner_id' => 'nullable|integer',
+            'relative_name' => 'required|string|min:3|max:255',
+            'relative_phone' => ['required', 'regex:/^\+7[0-9]{10}$/'],
+            'body' => 'nullable|string|max:'.$maxChars,
+            'pages' => 'nullable|array|max:'.$max,
+            'pages.*' => 'file|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'relative_phone.regex' => 'WhatsApp родственника — в формате +7 705 621 8748.',
+            'pages.max' => 'Не больше '.$max.' страниц.',
+            'pages.*.mimes' => 'Фото — в формате JPG, PNG или WEBP.',
+            'pages.*.max' => 'Каждое фото — не больше 5 МБ.',
+        ]);
+        $pages = $request->file('pages', []);
+        if (($data['body'] ?? '') === '' && $pages === []) {
+            throw ValidationException::withMessages(['pages' => 'Приложите фото страниц письма или наберите текст.']);
+        }
+        $institution = Institution::whereKey($data['institution_id'])->where('is_active', true)->first();
+        abort_unless($institution, 422, 'Учреждение не найдено.');
+        $found = $accounts->recipientByName($institution->id, $data['prisoner_name']);
+        if (! empty($data['prisoner_id'])) {
+            $found = $found->where('id', (int) $data['prisoner_id'])->values();
+        }
+        if ($found->isEmpty()) {
+            throw ValidationException::withMessages(['prisoner_name' => 'Такого человека нет в списке учреждения. Проверьте ФИО.']);
+        }
+        if ($found->count() > 1) {
+            // Тёзки: показываем карточки, сотрудник выбирает нужную. Фото придётся выбрать заново.
+            $candidates = Prisoner::whereIn('id', $found->pluck('id'))->get(['id', 'full_name', 'squad', 'birth_date'])
+                ->map(fn (Prisoner $p) => ['id' => $p->id, 'label' => $p->full_name.($p->squad ? ', отряд '.$p->squad : '')
+                    .($p->birth_date ? ', '.$p->birth_date->format('d.m.Y') : '')])->all();
+
+            return back()->withInput($request->except('pages'))->with('candidates', $candidates)
+                ->withErrors(['prisoner_id' => 'Несколько человек с такими ФИО — выберите нужного и приложите фото ещё раз.']);
+        }
+        $body = $data['body'] ?? '';
+        $quote = Letter::quoteIncoming(Letter::chars($body), count($pages), $rules);
+        [$letter, $token] = DB::transaction(function () use ($found, $data, $body, $quote, $pages) {
+            $letter = Prisoner::findOrFail($found->first()->id)->letters()->create([
+                'direction' => 'from_prisoner', 'sender_name' => '', 'sender_phone' => '',
+                'relative_name' => trim($data['relative_name']), 'relative_phone' => $data['relative_phone'],
+                'body' => $body, 'sheets' => $quote['sheets'], 'photos_count' => count($pages),
+                'price_minor' => $quote['total_minor'], 'consented_at' => now(),
+            ]);
+            $letter->forceFill(['handled_by' => auth()->id()]);
+            foreach ($pages as $file) {
+                $letter->photos()->create(['kind' => 'letter_page', 'mime' => $file->getMimeType(), 'data' => base64_encode($file->get())]);
+            }
+
+            return [$letter, $letter->issueAccessToken()];
+        });
+
+        return $this->withLink($letter, $token, 'Письмо '.$letter->number().' создано. Отправьте родственнику сообщение — ссылка показывается один раз.');
+    }
+
+    /** Новая ссылка, если старую потеряли: старая перестаёт работать. */
+    public function newLink(Letter $letter)
+    {
+        abort_unless($letter->isIncoming() && $letter->status !== 'rejected', 404);
+
+        return $this->withLink($letter, $letter->issueAccessToken(), 'Новая ссылка для '.$letter->number().'. Старая больше не работает.');
+    }
+
+    private function withLink(Letter $letter, string $token, string $message)
+    {
+        $letter->load('prisoner.institution');
+
+        return redirect()->route('admin.letters.index', ['direction' => 'from_prisoner', 'status' => $letter->status])
+            ->with('success', $message)
+            ->with('incoming_link', ['number' => $letter->number(), 'link' => Letter::link($token),
+                'text' => $letter->whatsAppText($token), 'wa' => $letter->whatsAppUrl($token)]);
     }
 
     public function price(Request $request)
@@ -49,12 +154,13 @@ class LetterController extends Controller
             'payment_reference' => mb_strtoupper(trim($data['payment_reference'])), 'paid_at' => now(), 'handled_by' => $request->user()->id,
         ]);
 
-        return back()->with('success', 'Письмо '.$letter->number().' оплачено — можно печатать.');
+        return back()->with('success', 'Письмо '.$letter->number().($letter->isIncoming() ? ' оплачено — родственник видит его по ссылке.' : ' оплачено — можно печатать.'));
     }
 
     public function print(Letter $letter)
     {
-        abort_if(in_array($letter->status, ['new', 'rejected'], true), 409, 'Сначала сверьте оплату.');
+        // Письмо от осуждённого сотрудник сам фотографировал — смотреть можно всегда; письмо родственника — после оплаты.
+        abort_if(! $letter->isIncoming() && in_array($letter->status, ['new', 'rejected'], true), 409, 'Сначала сверьте оплату.');
 
         return response()->view('admin.letters.print', ['letter' => $letter->load(['prisoner.institution', 'photos' => fn ($q) => $q->orderBy('id')])])
             ->header('Cache-Control', 'private, no-store');
@@ -62,6 +168,7 @@ class LetterController extends Controller
 
     public function printed(Request $request, Letter $letter)
     {
+        abort_if($letter->isIncoming(), 404);
         $this->move($letter, 'paid', 'printed', fn () => ['printed_at' => now(), 'handled_by' => $request->user()->id]);
 
         return back()->with('success', 'Письмо '.$letter->number().' напечатано — доставьте в учреждение.');
@@ -69,6 +176,7 @@ class LetterController extends Controller
 
     public function delivered(Request $request, Letter $letter)
     {
+        abort_if($letter->isIncoming(), 404);
         $this->move($letter, 'printed', 'delivered', fn () => ['delivered_at' => now(), 'handled_by' => $request->user()->id]);
 
         return back()->with('success', 'Письмо '.$letter->number().' доставлено в учреждение.');
@@ -82,7 +190,7 @@ class LetterController extends Controller
         ]);
         abort_unless($updated, 409, 'Письмо уже обработано.');
 
-        return back()->with('success', 'Письмо '.$letter->number().' отклонено.'.($letter->status === 'paid' ? ' Верните оплату отправителю.' : ''));
+        return back()->with('success', 'Письмо '.$letter->number().' отклонено.'.($letter->status === 'paid' ? ' Верните оплату '.($letter->isIncoming() ? 'родственнику.' : 'отправителю.') : ''));
     }
 
     private function move(Letter $letter, string $from, string $to, callable $fields): void

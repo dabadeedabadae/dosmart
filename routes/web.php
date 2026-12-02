@@ -50,6 +50,12 @@ Route::controller(App\Http\Controllers\Shop\LetterController::class)->prefix('le
     Route::get('/', 'form')->name('form');
     Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
 });
+// Письмо от осуждённого по секретной ссылке: до оплаты — только кто и сколько стоит.
+Route::controller(App\Http\Controllers\Shop\LetterLinkController::class)->prefix('l/{token}')->name('letters.link.')
+    ->middleware('throttle:letter-link')->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::get('/photo/{photo}', 'photo')->whereNumber('photo')->name('photo');
+    });
 Route::controller(App\Http\Controllers\Shop\TopUpController::class)->prefix('topup')->name('topup.')->group(function () {
     Route::get('/', 'form')->name('form');
     Route::post('/check', 'check')->middleware('throttle:30,1')->name('check');
@@ -77,6 +83,9 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::controller(App\Http\Controllers\Admin\LetterController::class)->prefix('letters')->name('letters.')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::patch('/price', 'price')->name('price');
+        Route::get('/incoming/create', 'incomingForm')->name('incoming.create');
+        Route::post('/incoming', 'incomingStore')->name('incoming.store');
+        Route::post('/{letter}/link', 'newLink')->name('link');
         Route::post('/{letter}/pay', 'pay')->name('pay');
         Route::get('/{letter}/print', 'print')->name('print');
         Route::post('/{letter}/printed', 'printed')->name('printed');

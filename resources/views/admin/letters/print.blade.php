@@ -31,15 +31,26 @@ body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45
 <div class="sheet">
     <div class="head"><strong>DOSMART market · письмо {{ $letter->number() }}</strong><span>{{ $letter->created_at->timezone('Asia/Almaty')->format('d.m.Y') }}</span></div>
     <table class="meta">
+        @if($letter->isIncoming())
+        <tr><td>От кого:</td><td><strong>{{ $letter->prisoner->full_name }}</strong>, {{ $letter->prisoner->institution->name }}@if($letter->prisoner->squad), отряд {{ $letter->prisoner->squad }}@endif</td></tr>
+        <tr><td>Кому:</td><td>{{ $letter->relative_name }}, {{ $letter->relative_phone }}</td></tr>
+        @else
         <tr><td>Кому:</td><td><strong>{{ $letter->prisoner->full_name }}</strong>, {{ $letter->prisoner->institution->name }}@if($letter->prisoner->squad), отряд {{ $letter->prisoner->squad }}@endif</td></tr>
         <tr><td>От кого:</td><td>{{ $letter->sender_name }}</td></tr>
+        @endif
     </table>
     @if($letter->body !== '')
         <div class="body">{{ $letter->body }}</div>
     @else
         <p>Письмо написано от руки. Страниц письма: {{ $pages->count() }} — на следующих листах.</p>
     @endif
-    <div class="foot">Письмо принято через сервис DOSMART market и доставлено DoSmart в учреждение для вручения адресату.</div>
+    <div class="foot">
+        @if($letter->isIncoming())
+            Письмо осуждённого передано через сервис DOSMART market. Статус: {{ \App\Models\Letter::INCOMING_STATUSES[$letter->status] ?? $letter->status }}.
+        @else
+            Письмо принято через сервис DOSMART market и доставлено DoSmart в учреждение для вручения адресату.
+        @endif
+    </div>
 </div>
 @foreach($pages as $i => $page)
     <div class="page"><p class="label">{{ $letter->number() }} · страница письма {{ $i + 1 }} из {{ $pages->count() }}</p><img src="{{ $page->dataUri() }}" alt="Страница письма {{ $i + 1 }}"></div>

@@ -25,5 +25,11 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(30)->by($request->route()?->uri().'|'.$request->ip().'|'.$tablet);
         });
+
+        // Ссылка на письмо: 30 запросов в минуту на одну ссылку. По IP не считаем — за прокси у всех
+        // посетителей один адрес, и родственники мешали бы друг другу. Подбор ссылки бесполезен: 48 случайных знаков.
+        RateLimiter::for('letter-link', function (Request $request) {
+            return Limit::perMinute(30)->by('letter-link|'.hash('sha256', (string) $request->route('token')));
+        });
     }
 }
