@@ -287,4 +287,9 @@ class Prisoner extends Model
     {
         return $this->hasMany(DepositRequest::class);
     }
+
+    public function letters()
+    {
+        return $this->hasMany(Letter::class);
+    }
 }

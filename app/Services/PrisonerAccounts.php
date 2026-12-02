@@ -337,8 +337,78 @@ class PrisonerAccounts
             return collect();
         }
 
-        return Prisoner::where('institution_id', $institutionId)->get(['id', 'full_name'])
-            ->filter(fn (Prisoner $p) => Prisoner::normalizeName($p->full_name) === $name)->values();
+        $all = Prisoner::where('institution_id', $institutionId)->get(['id', 'full_name']);
+        $exact = $all->filter(fn (Prisoner $p) => Prisoner::normalizeName($p->full_name) === $name)->values();
+        if ($exact->isNotEmpty() || mb_strlen($name) < 10) {
+            return $exact;
+        }
+
+        // Прощаем только буквы, которые часто путают (Магомедович/Магамедович, Иваннович, Василий/Васылий),
+        // и не больше 2 отличий. Вилков и Волков так не спутаются. Если похожих несколько — вернутся все.
+        $folded = self::foldName($name);
+
+        return $all->filter(function (Prisoner $p) use ($name, $folded) {
+            $other = Prisoner::normalizeName($p->full_name);
+
+            return self::foldName($other) === $folded && self::letterDistance($name, $other) <= 2;
+        })->values();
+    }
+
+    /** ФИО без различий в часто путаемых буквах: о→а, ё/э→е, ы/й→и, без ь/ъ, двойные буквы — одной. */
+    public static function foldName(string $normalized): string
+    {
+        $s = strtr($normalized, ['о' => 'а', 'ё' => 'е', 'э' => 'е', 'ы' => 'и', 'й' => 'и', 'ь' => '', 'ъ' => '']);
+
+        return (string) preg_replace('/(\p{L})\1+/u', '$1', $s);
+    }
+
+    /** Расстояние Левенштейна по буквам (а не байтам — кириллица в UTF-8 двухбайтная). */
+    public static function letterDistance(string $a, string $b): int
+    {
+        $map = [];
+        $encode = function (string $s) use (&$map): string {
+            $out = '';
+            foreach (mb_str_split($s) as $ch) {
+                $map[$ch] ??= chr(count($map) % 256);
+                $out .= $map[$ch];
+            }
+
+            return $out;
+        };
+
+        return levenshtein($encode($a), $encode($b));
+    }
+
+    /** Ст. 108 УИК: не больше 2 переводов и 20 МРП в месяц (средняя безопасность и выше). */
+    public const RELATIVE_TRANSFERS_PER_MONTH = 2;
+
+    public const RELATIVE_TRANSFERS_MRP = 20;
+
+    /** Неоплаченная заявка держит место в лимите столько дней, потом не учитывается. */
+    public const TOPUP_HOLD_DAYS = 3;
+
+    /**
+     * Сколько ещё можно пополнить от родственников в этом месяце. Считаем зачисленные переводы
+     * и свежие неоплаченные заявки — иначе можно разом оформить десять заявок.
+     */
+    public function relativeTopUpRoom(Prisoner $prisoner, ?int $exceptRequest = null): array
+    {
+        $month = now('Asia/Almaty')->startOfMonth();
+        $confirmed = $prisoner->transfers()->where('source', 'relative')->where('status', 'confirmed')
+            ->where('confirmed_at', '>=', $month->copy()->utc());
+        $pending = $prisoner->depositRequests()->where('status', 'new')
+            ->where('created_at', '>=', now()->subDays(self::TOPUP_HOLD_DAYS)->max($month->copy()->utc()))
+            ->when($exceptRequest, fn ($q, $id) => $q->whereKeyNot($id));
+        $count = (clone $confirmed)->count() + (clone $pending)->count();
+        $sum = (int) $confirmed->sum('amount_minor') + (int) $pending->sum('amount_minor');
+        $rate = self::mrpRate($prisoner->institution, $month->year);
+        $cap = $rate === null ? null : self::RELATIVE_TRANSFERS_MRP * (int) $rate * 100;
+
+        return [
+            'count_left' => max(0, self::RELATIVE_TRANSFERS_PER_MONTH - $count),
+            'amount_left_minor' => $cap === null ? null : max(0, $cap - $sum),
+            'cap_minor' => $cap,
+        ];
     }
 
     /** Остаток для родственника на сайте: только лимит, ничего больше. */

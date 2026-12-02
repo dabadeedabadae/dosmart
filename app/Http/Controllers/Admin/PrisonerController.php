@@ -349,7 +349,11 @@ class PrisonerController extends Controller
                 if ($deposit->status !== 'new') {
                     throw ValidationException::withMessages(['payment_reference' => 'Заявка уже обработана.']);
                 }
-                $prisoner = Prisoner::whereKey($deposit->prisoner_id)->lockForUpdate()->firstOrFail();
+                $prisoner = Prisoner::with('institution')->whereKey($deposit->prisoner_id)->lockForUpdate()->firstOrFail();
+                $room = app(PrisonerAccounts::class)->relativeTopUpRoom($prisoner, $deposit->id);
+                if ($room['count_left'] === 0 || ($room['amount_left_minor'] !== null && PrisonerAccounts::minor($data['amount']) > $room['amount_left_minor'])) {
+                    throw ValidationException::withMessages(['payment_reference' => 'Превышен лимит ст. 108 УИК: не больше 2 переводов и 20 МРП в месяц. Отклоните заявку и верните деньги отправителю.']);
+                }
                 $transfer = $prisoner->transfers()->create([
                     'application_number' => $deposit->number(), 'source' => 'relative', 'sender_name' => $deposit->sender_name,
                     'application_date' => $deposit->created_at->timezone('Asia/Almaty')->toDateString(),

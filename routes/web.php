@@ -46,6 +46,15 @@ Route::get('/o/{code}/receipt', [PilotController::class, 'receipt'])->middleware
 Route::get('/help/{topic?}', [ConsumerHelpController::class, 'show'])->name('shop.help');
 Route::get('/help/documents/consumer-guide', [ConsumerHelpController::class, 'download'])->name('shop.help.download');
 Route::view('/privacy', 'shop.privacy')->name('privacy');
+Route::controller(App\Http\Controllers\Shop\LetterController::class)->prefix('letters')->name('letters.')->group(function () {
+    Route::get('/', 'form')->name('form');
+    Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+});
+Route::controller(App\Http\Controllers\Shop\TopUpController::class)->prefix('topup')->name('topup.')->group(function () {
+    Route::get('/', 'form')->name('form');
+    Route::post('/check', 'check')->middleware('throttle:30,1')->name('check');
+    Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+});
 Route::controller(FamilyController::class)->prefix('family')->name('family.')->group(function () {
     Route::get('/', 'form')->name('form');
     Route::post('/', 'enter')->middleware('throttle:10,1')->name('enter');
@@ -53,6 +62,9 @@ Route::controller(FamilyController::class)->prefix('family')->name('family.')->g
     Route::post('/deposit', 'deposit')->middleware('throttle:5,1')->name('deposit');
     Route::post('/logout', 'logout')->name('logout');
 });
+
+// Сотрудники набирают просто dos-mart.kz/admin — ведём на вход или сразу к заказам.
+Route::get('/admin', fn () => redirect()->route(auth()->check() ? 'admin.orders.index' : 'admin.login'));
 
 Route::middleware('guest')->group(function () {
     Route::get('/admin/login', [AuthController::class, 'loginForm'])->name('admin.login');
@@ -62,6 +74,15 @@ Route::middleware('guest')->group(function () {
 Route::post('/admin/logout', [AuthController::class, 'logout'])->middleware('auth:web')->name('admin.logout');
 
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+    Route::controller(App\Http\Controllers\Admin\LetterController::class)->prefix('letters')->name('letters.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::patch('/price', 'price')->name('price');
+        Route::post('/{letter}/pay', 'pay')->name('pay');
+        Route::get('/{letter}/print', 'print')->name('print');
+        Route::post('/{letter}/printed', 'printed')->name('printed');
+        Route::post('/{letter}/delivered', 'delivered')->name('delivered');
+        Route::post('/{letter}/reject', 'reject')->name('reject');
+    });
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/report', [OrderReportController::class, 'index'])->name('orders.report');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
