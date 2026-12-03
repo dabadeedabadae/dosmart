@@ -17,12 +17,18 @@ class Setting extends Model
 
     public const LETTER_CHARS_PER_SHEET = 'letter_chars_per_sheet';
 
+    /** Приём заявок на пополнение: 1 — открыт, 0 — форма видна, но кнопка неактивна и сервер заявку не примет. */
+    public const TOPUP_OPEN = 'topup_open';
+
+    public const TOPUP_CLOSED_MESSAGE = 'Приём заявок временно недоступен. Попробуйте позже.';
+
     public const DEFAULTS = [
         self::LETTER_SHEET => 300,
         self::LETTER_PHOTO => 150,
         self::LETTER_SEND => 500,
         self::LETTER_MAX_PHOTOS => 5,
         self::LETTER_CHARS_PER_SHEET => 3000,
+        self::TOPUP_OPEN => 0,
     ];
 
     protected $primaryKey = 'key';
@@ -36,6 +42,19 @@ class Setting extends Model
     public static function get(string $key): ?string
     {
         return static::find($key)?->value ?? (isset(self::DEFAULTS[$key]) ? (string) self::DEFAULTS[$key] : null);
+    }
+
+    public static function topUpOpen(): bool
+    {
+        return static::get(self::TOPUP_OPEN) === '1';
+    }
+
+    /** Отказ, если приём заявок на пополнение закрыт. */
+    public static function assertTopUpOpen(string $field = 'amount'): void
+    {
+        if (! self::topUpOpen()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([$field => self::TOPUP_CLOSED_MESSAGE]);
+        }
     }
 
     public static function put(string $key, string $value): void

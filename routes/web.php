@@ -110,6 +110,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/prisoners', 'index')->name('prisoners.index');
         Route::get('/prisoners/people', 'people')->name('prisoners.people');
         Route::get('/prisoners/requests', 'requests')->name('prisoners.requests');
+        Route::patch('/prisoners/requests/topup', 'toggleTopUp')->name('prisoners.requests.topup');
         Route::post('/prisoners/requests/{depositRequest}/credit', 'creditRequest')->name('prisoners.requests.credit');
         Route::post('/prisoners/requests/{depositRequest}/reject', 'rejectRequest')->name('prisoners.requests.reject');
         Route::get('/prisoners/create', 'create')->name('prisoners.create');

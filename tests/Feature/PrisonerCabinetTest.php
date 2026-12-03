@@ -24,6 +24,7 @@ class PrisonerCabinetTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, '1'); // приём заявок на пополнение открыт
         $this->secret = str_repeat('s', 40);
         config(['pilot.prisoner_gateway_secret' => $this->secret]);
         // Лимиты частоты считаются по IP; здесь проверяем бизнес-логику, а не throttle.

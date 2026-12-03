@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Models\Prisoner;
+use App\Models\Setting;
 use App\Services\PrisonerAccounts;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -52,6 +53,7 @@ class FamilyController extends Controller
 
         return $this->noStore(response()->view('shop.family', [
             'prisoner' => $prisoner,
+            'open' => Setting::topUpOpen(),
             'profile' => $accounts->profile($prisoner),
             'requests' => $prisoner->depositRequests()->latest('id')->limit(5)->get(),
             'kaspiUrl' => config('pilot.kaspi_url'),
@@ -62,6 +64,7 @@ class FamilyController extends Controller
     {
         $prisoner = $this->prisoner($request);
         abort_unless($prisoner, 403, 'Введите код ещё раз.');
+        Setting::assertTopUpOpen();
         $phone = '+'.preg_replace('/\D/', '', (string) $request->input('sender_phone'));
         $request->merge(['sender_phone' => $phone]);
         $data = $request->validate([

@@ -335,7 +335,17 @@ class PrisonerController extends Controller
             'requests' => $requests, 'status' => $status,
             'counts' => DepositRequest::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'relative' => $requests->getCollection()->mapWithKeys(fn ($r) => [$r->id => $this->relativeTransfersThisMonth($r->prisoner)]),
+            'topUpOpen' => \App\Models\Setting::topUpOpen(),
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Открыть или закрыть приём заявок на пополнение на сайте. */
+    public function toggleTopUp(Request $request)
+    {
+        $open = $request->validate(['open' => 'required|boolean'])['open'];
+        \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, $open ? '1' : '0');
+
+        return back()->with('success', $open ? 'Приём заявок на пополнение открыт.' : 'Приём заявок на пополнение закрыт: форма видна, но отправить заявку нельзя.');
     }
 
     public function creditRequest(Request $request, DepositRequest $depositRequest)

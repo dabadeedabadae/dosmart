@@ -35,7 +35,8 @@
 <li>Один платёж — одна заявка. Номер заявки обязательно укажите в комментарии Kaspi.</li>
 </ol>
 <label class="checkout-consent"><input type="checkbox" name="rules" value="1" required><span>С правилами согласен(на) и даю согласие на обработку моих ФИО и номера для зачисления и связи. <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Подробнее</a></span></label>
-<button class="btn btn-primary btn-block btn-lg" id="topup-submit">Оставить заявку</button>
+<button class="btn btn-primary btn-block btn-lg" id="topup-submit" @unless($open) disabled data-closed="1" @endunless>Оставить заявку</button>
+@unless($open)<p class="checkout-note" style="margin-top:8px">{{ \App\Models\Setting::TOPUP_CLOSED_MESSAGE }}</p>@endunless
 </aside></div></form></div>
 @endsection
 @section('scripts')
@@ -46,7 +47,8 @@
  const submit = document.getElementById('topup-submit');
  const tenge = (minor) => new Intl.NumberFormat('ru-RU').format(Math.round(minor / 100)) + ' ₸';
  let revision = 0, timer = null, room = null;
- const show = (text, blocked) => { out.hidden = !text; out.textContent = text; out.classList.toggle('checkout-error', !!blocked); submit.disabled = !!blocked; };
+ const closed = submit.dataset.closed === '1';
+ const show = (text, blocked) => { out.hidden = !text; out.textContent = text; out.classList.toggle('checkout-error', !!blocked); submit.disabled = closed || !!blocked; };
  const verdict = () => {
   if (!room) return;
   const amount = Math.round((parseFloat(form.elements.amount.value) || 0) * 100);

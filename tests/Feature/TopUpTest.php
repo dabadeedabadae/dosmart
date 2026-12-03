@@ -22,6 +22,7 @@ class TopUpTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, '1'); // приём заявок на пополнение открыт
         $this->travelTo(Carbon::parse('2026-11-10 12:00', 'Asia/Almaty'));
         $this->institution = Institution::create(['name' => 'Учреждение 48', 'city' => 'Караганда', 'is_active' => true]);
         $this->prisoner = Prisoner::create(['full_name' => 'Абашкин Александр Александрович', 'institution_id' => $this->institution->id,
@@ -81,5 +82,35 @@ class TopUpTest extends TestCase
         $this->assertSame(8_000_000, $this->prisoner->fresh()->balance_minor);
         // Два перевода в этом месяце уже были — третья заявка не оформится.
         $this->post('/topup', $this->form(['amount' => 500]))->assertSessionHasErrors('amount');
+    }
+
+    public function test_when_closed_form_is_visible_but_nobody_can_send_a_request(): void
+    {
+        \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, '0');
+        // Кнопка на главной и форма остаются — просто «Оставить заявку» неактивна.
+        $this->get('/shop')->assertSee('Пополнить счёт');
+        $this->get('/topup')->assertOk()->assertSee('Оставить заявку')->assertSee('disabled data-closed="1"', false)
+            ->assertSee('Приём заявок временно недоступен');
+        // В обход кнопки сервер тоже не примет.
+        $this->post('/topup', $this->form())->assertSessionHasErrors(['amount' => 'Приём заявок временно недоступен. Попробуйте позже.']);
+        $this->assertSame(0, DepositRequest::count());
+
+        // Сотрудник открывает приём в админке — всё работает.
+        $this->actingAs(\App\Models\User::factory()->create());
+        $this->get('/admin/prisoners/requests')->assertSee('Приём заявок на сайте: закрыт');
+        $this->patch('/admin/prisoners/requests/topup', ['open' => 1])->assertSessionHasNoErrors();
+        $this->get('/topup')->assertDontSee('data-closed="1"', false)->assertDontSee('Приём заявок временно недоступен');
+        $this->post('/topup', $this->form())->assertRedirect('/topup');
+        $this->assertSame(1, DepositRequest::count());
+        $this->patch('/admin/prisoners/requests/topup', ['open' => 0]);
+        $this->assertFalse(\App\Models\Setting::topUpOpen());
+    }
+
+    public function test_closed_by_default_for_guests(): void
+    {
+        \App\Models\Setting::where('key', \App\Models\Setting::TOPUP_OPEN)->delete();
+        $this->assertFalse(\App\Models\Setting::topUpOpen());
+        $this->patch('/admin/prisoners/requests/topup', ['open' => 1])->assertRedirect('/admin/login');
+        $this->assertFalse(\App\Models\Setting::topUpOpen());
     }
 }

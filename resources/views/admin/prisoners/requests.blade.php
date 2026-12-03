@@ -10,6 +10,14 @@
     <h1 class="page-title">Заявки родственников</h1>
     <p>Родственник оставляет заявку на сайте («Пополнить счёт») и платит через Kaspi с номером заявки в комментарии. Сверьте поступление в Kaspi Pay и зачислите. Сверх лимита ст. 108 (2 перевода и 20 МРП в месяц) система не зачислит — отклоните и верните деньги.</p></div>
 </header>
+<section class="card limits-panel" style="margin-bottom:16px">
+    <form method="POST" action="{{ route('admin.prisoners.requests.topup') }}" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">@csrf @method('PATCH')
+        <strong>Приём заявок на сайте: {{ $topUpOpen ? 'открыт' : 'закрыт' }}</strong>
+        <input type="hidden" name="open" value="{{ $topUpOpen ? 0 : 1 }}">
+        <button class="btn {{ $topUpOpen ? '' : 'btn-primary' }}">{{ $topUpOpen ? 'Закрыть приём' : 'Открыть приём' }}</button>
+        <span class="limits-muted">Когда закрыт, кнопка «Пополнить счёт» на сайте остаётся, форму можно заполнить, но кнопка «Оставить заявку» неактивна: «{{ \App\Models\Setting::TOPUP_CLOSED_MESSAGE }}»</span>
+    </form>
+</section>
 <nav class="limits-tabs" aria-label="Статус">
     @foreach(\App\Models\DepositRequest::STATUSES as $key => $label)
         <a class="limits-tab @if($status === $key) is-active @endif" href="{{ route('admin.prisoners.requests', ['status' => $key]) }}">{{ $label }} <span>{{ $counts[$key] ?? 0 }}</span></a>

@@ -46,7 +46,8 @@
             <div class="form-group"><label class="form-label" for="sender-phone">Ваш WhatsApp</label><input class="form-control" id="sender-phone" name="sender_phone" required inputmode="tel" placeholder="+7 705 621 8748" value="{{ old('sender_phone') }}"></div>
             <div class="form-group"><label class="form-label" for="amount">Сумма, ₸</label><input class="form-control" id="amount" name="amount" type="number" min="500" max="1000000" step="1" required value="{{ old('amount') }}" placeholder="10000"></div>
             <label class="family-check"><input type="checkbox" name="consent" value="1" required> Согласен на обработку моих ФИО и номера для зачисления перевода и связи со мной.</label>
-            <button class="btn btn-primary btn-lg btn-block">Отправить заявку</button>
+            <button class="btn btn-primary btn-lg btn-block" @unless($open) disabled @endunless>Отправить заявку</button>
+            @unless($open)<p class="form-hint" style="margin-top:8px">{{ \App\Models\Setting::TOPUP_CLOSED_MESSAGE }}</p>@endunless
         </form>
     </section>
 

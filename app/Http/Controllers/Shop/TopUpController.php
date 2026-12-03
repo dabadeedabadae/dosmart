@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DepositRequest;
 use App\Models\Institution;
 use App\Models\Prisoner;
+use App\Models\Setting;
 use App\Services\PrisonerAccounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,7 @@ class TopUpController extends Controller
             'kaspiUrl' => config('pilot.kaspi_url'),
             'cap' => PrisonerAccounts::RELATIVE_TRANSFERS_MRP,
             'perMonth' => PrisonerAccounts::RELATIVE_TRANSFERS_PER_MONTH,
+            'open' => Setting::topUpOpen(),
         ])->header('Cache-Control', 'no-store')->header('X-Robots-Tag', 'noindex');
     }
 
@@ -43,6 +45,7 @@ class TopUpController extends Controller
 
     public function store(Request $request, PrisonerAccounts $accounts)
     {
+        Setting::assertTopUpOpen();
         $request->merge(['sender_phone' => '+'.preg_replace('/\D/', '', (string) $request->input('sender_phone'))]);
         $data = $request->validate([
             'institution_id' => 'required|integer',

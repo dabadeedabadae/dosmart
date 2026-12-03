@@ -28,6 +28,7 @@ class LetterHousekeepingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, '1'); // приём заявок на пополнение открыт
         $this->travelTo(Carbon::parse('2026-11-10 12:00', 'Asia/Almaty'));
         $this->institution = Institution::create(['name' => 'Учреждение 48', 'city' => 'Петропавловск', 'is_active' => true]);
         $this->prisoner = Prisoner::create(['full_name' => 'Абашкин Александр Александрович', 'institution_id' => $this->institution->id,
