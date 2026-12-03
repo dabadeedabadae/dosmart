@@ -34,16 +34,17 @@ class IncomingLetterTest extends TestCase
             'pages' => [UploadedFile::fake()->image('page1.jpg', 300, 400)]];
     }
 
-    /** Создаёт письмо от осуждённого и возвращает [письмо, токен из показанной один раз ссылки]. */
+    /** Создаёт письмо от осуждённого, отправляет его рассылкой и возвращает [письмо, токен, сообщение для WhatsApp]. */
     private function createIncoming(array $over = []): array
     {
-        $response = $this->post('/admin/letters/incoming', $this->form($over))->assertSessionHasNoErrors();
-        $link = session('incoming_link');
-        $this->assertNotNull($link);
-        $response->assertRedirect();
+        $this->post('/admin/letters/incoming', $this->form($over))->assertSessionHasNoErrors()->assertRedirect('/admin/letters/incoming/create');
+        $letter = Letter::latest('id')->firstOrFail();
+        $this->assertNull($letter->access_token_hash);
+        $this->post('/admin/letters/send', ['ids' => [$letter->id]])->assertRedirect('/admin/letters/send');
+        $link = session('sent_links')[0];
         $token = Str::afterLast($link['link'], '/l/');
 
-        return [Letter::latest('id')->firstOrFail(), $token, $link];
+        return [$letter->fresh(), $token, $link];
     }
 
     public function test_only_staff_creates_incoming_letters(): void

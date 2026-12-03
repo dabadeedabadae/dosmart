@@ -109,7 +109,8 @@ class LetterHousekeepingTest extends TestCase
             'relative_name' => 'Абашкина Мария', 'relative_phone' => '+7 705 621 8748', 'body' => 'Письмо из колонии',
             'pages' => [UploadedFile::fake()->image('1.jpg')]])->assertSessionHasNoErrors();
         $incoming = Letter::where('direction', 'from_prisoner')->firstOrFail();
-        $token = Str::afterLast(session('incoming_link')['link'], '/l/');
+        $this->post('/admin/letters/send', ['ids' => [$incoming->id]]);
+        $token = Str::afterLast(session('sent_links')[0]['link'], '/l/');
         $this->post('/admin/letters/'.$incoming->id.'/pay', ['payment_reference' => 'KASPI-10000002', 'payment_verified' => '1'])->assertSessionHasNoErrors();
         $this->assertSame(5, LetterPhoto::count());
 

@@ -6,13 +6,16 @@
 <header class="limits-hero">
     <div><span class="limits-kicker">Корреспонденция</span>
     <h1 class="page-title">Новое письмо от осуждённого</h1>
-    <p>Сфотографируйте страницы письма. После сохранения появится сообщение со ссылкой для WhatsApp родственника — письмо откроется ему после оплаты.</p></div>
+    <p>Сфотографируйте страницы и сохраните. Потом отправьте письма родственникам на странице «Рассылка».</p></div>
 </header>
+@if($waiting > 0)
+<p style="margin-bottom:12px"><a class="btn btn-primary" href="{{ route('admin.letters.send') }}">Рассылка — ждут отправки: {{ $waiting }}</a></p>
+@endif
 <section class="card limits-panel">
     <form method="POST" action="{{ route('admin.letters.incoming.store') }}" enctype="multipart/form-data" class="limits-form" id="incoming-form">@csrf
         <h2 style="margin-top:0">От кого</h2>
         <div class="form-group"><label>Учреждение
-            <select class="form-control" name="institution_id" required><option value="">Выберите</option>@foreach($institutions as $institution)<option value="{{ $institution->id }}" @selected(old('institution_id') == $institution->id)>{{ $institution->name }}</option>@endforeach</select></label></div>
+            <select class="form-control" name="institution_id" required><option value="">Выберите</option>@foreach($institutions as $institution)<option value="{{ $institution->id }}" @selected($institutionId == $institution->id)>{{ $institution->name }}</option>@endforeach</select></label></div>
         <div class="form-group"><label>ФИО осуждённого (как в списке учреждения) <input class="form-control" name="prisoner_name" maxlength="255" value="{{ old('prisoner_name') }}" required></label></div>
         @if($candidates->isNotEmpty())
             <fieldset class="form-group"><legend>Кто именно?</legend>
@@ -29,9 +32,7 @@
             <p class="limits-muted" id="pages-note">Каждую страницу — отдельным фото, ровно и при хорошем свете.</p></div>
         <div class="form-group"><label>Текст (необязательно — если письмо набрано) <textarea class="form-control" name="body" rows="6" maxlength="{{ $rules['chars_per_sheet'] * \App\Models\Letter::MAX_SHEETS }}">{{ old('body') }}</textarea></label></div>
         <p class="limits-muted">Цена для родственника: листы (по числу страниц, а без фото — по тексту) × {{ number_format($rules['sheet'], 0, ',', ' ') }} ₸ + отправка {{ number_format($rules['send'], 0, ',', ' ') }} ₸. Письмо на 1 странице — {{ number_format(\App\Models\Letter::quoteIncoming(0, 1, $rules)['total_minor'] / 100, 0, ',', ' ') }} ₸.</p>
-        <input type="hidden" name="later" id="incoming-later" value="0">
-        <button class="btn btn-primary" id="incoming-submit" value="0">Сохранить и получить ссылку</button>
-        <button class="btn" id="incoming-later-submit" value="1">Сохранить, отправить потом (рассылкой)</button>
+        <button class="btn btn-primary" id="incoming-submit">Сохранить письмо</button>
         <a class="btn" href="{{ route('admin.letters.index', ['direction' => 'from_prisoner']) }}">Отмена</a>
     </form>
 </section>
@@ -62,19 +63,14 @@
  });
  input.addEventListener('change', async () => {
   if (input.files.length > max) { alert('Не больше ' + max + ' страниц.'); input.value = ''; return; }
-  const later = document.getElementById('incoming-later-submit');
-  submit.disabled = later.disabled = true; note.textContent = 'Готовим фото…';
+  submit.disabled = true; note.textContent = 'Готовим фото…';
   try {
    const files = await Promise.all(Array.from(input.files).map(shrink));
    const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files;
   } catch (e) { /* отправим как есть */ }
-  submit.disabled = later.disabled = false; note.textContent = 'Страниц: ' + input.files.length + '.';
+  submit.disabled = false; note.textContent = 'Страниц: ' + input.files.length + '.';
  });
- document.getElementById('incoming-form').addEventListener('submit', (e) => {
-  // Значение нажатой кнопки — в скрытое поле: выключенная кнопка своё значение не отправляет.
-  document.getElementById('incoming-later').value = e.submitter && e.submitter.value === '1' ? '1' : '0';
-  e.submitter && (e.submitter.disabled = true);
- });
+ document.getElementById('incoming-form').addEventListener('submit', () => { submit.disabled = true; });
 })();
 </script>
 @endpush

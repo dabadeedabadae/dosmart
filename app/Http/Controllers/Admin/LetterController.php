@@ -44,6 +44,8 @@ class LetterController extends Controller
             'institutions' => Institution::where('is_active', true)->orderBy('name')->get(),
             'rules' => Setting::letterRules(),
             'candidates' => collect(session('candidates', [])),
+            'institutionId' => old('institution_id', session('last_institution_id')),
+            'waiting' => Letter::where('direction', 'from_prisoner')->where('status', 'new')->whereNull('link_sent_at')->count(),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -95,33 +97,24 @@ class LetterController extends Controller
         }
         $body = $data['body'] ?? '';
         $quote = Letter::quoteIncoming(Letter::chars($body), count($pages), $rules);
-        $later = $request->boolean('later');
-        [$letter, $token] = DB::transaction(function () use ($found, $data, $body, $quote, $pages, $later) {
+        $letter = DB::transaction(function () use ($found, $data, $body, $quote, $pages) {
             $letter = Prisoner::findOrFail($found->first()->id)->letters()->create([
                 'direction' => 'from_prisoner', 'sender_name' => '', 'sender_phone' => '',
                 'relative_name' => trim($data['relative_name']), 'relative_phone' => $data['relative_phone'],
                 'body' => $body, 'sheets' => $quote['sheets'], 'photos_count' => count($pages),
                 'price_minor' => $quote['total_minor'], 'consented_at' => now(),
             ]);
-            $letter->forceFill(['handled_by' => auth()->id()]);
+            $letter->forceFill(['handled_by' => auth()->id()])->save();
             foreach ($pages as $file) {
                 $letter->photos()->create(['kind' => 'letter_page', 'mime' => $file->getMimeType(), 'data' => base64_encode($file->get())]);
             }
 
-            if ($later) {
-                $letter->save();
-
-                return [$letter, null];
-            }
-
-            return [$letter, $letter->issueAccessToken()];
+            return $letter;
         });
-        if ($token === null) {
-            return redirect()->route('admin.letters.send')
-                ->with('success', 'Письмо '.$letter->number().' сохранено и ждёт рассылки.');
-        }
 
-        return $this->withLink($letter, $token, 'Письмо '.$letter->number().' создано. Отправьте родственнику сообщение — ссылка показывается один раз.');
+        // Сразу следующее письмо: учреждение остаётся выбранным. Отправка — на странице «Рассылка».
+        return redirect()->route('admin.letters.incoming.create')
+            ->with('success', 'Письмо '.$letter->number().' сохранено.')->with('last_institution_id', $letter->prisoner->institution_id);
     }
 
     /** Новая ссылка, если старую потеряли: старая перестаёт работать. */
@@ -161,7 +154,7 @@ class LetterController extends Controller
                 $letter->load('prisoner.institution');
 
                 return ['number' => $letter->number(), 'relative' => $letter->relative_name, 'phone' => $letter->relative_phone,
-                    'text' => $letter->whatsAppText($token), 'wa' => $letter->whatsAppUrl($token)];
+                    'link' => Letter::link($token), 'text' => $letter->whatsAppText($token), 'wa' => $letter->whatsAppUrl($token)];
             })->all();
         });
         if ($sent === []) {
@@ -169,7 +162,7 @@ class LetterController extends Controller
         }
 
         return redirect()->route('admin.letters.send')->with('sent_links', $sent)
-            ->with('success', 'Ссылки готовы: '.count($sent).'. Откройте WhatsApp по каждой и отправьте сообщение.');
+            ->with('success', 'Готово: '.count($sent).'. Нажмите WhatsApp у каждого и отправьте сообщение.');
     }
 
     private function withLink(Letter $letter, string $token, string $message)
