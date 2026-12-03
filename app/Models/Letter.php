@@ -34,7 +34,10 @@ class Letter extends Model
 
     protected $casts = ['price_minor' => 'integer', 'sheets' => 'integer', 'photos_count' => 'integer',
         'paid_at' => 'datetime', 'printed_at' => 'datetime', 'delivered_at' => 'datetime', 'consented_at' => 'datetime',
-        'purged_at' => 'datetime'];
+        'purged_at' => 'datetime', 'link_sent_at' => 'datetime'];
+
+    /** Рассылка писем от осуждённых — группами по столько писем (последняя — сколько осталось). */
+    public const SEND_GROUP = 5;
 
     /**
      * Удаляет текст и фото писем старше срока хранения. Номер, суммы, даты, ФИО остаются для отчёта.
@@ -111,7 +114,7 @@ class Letter extends Model
     public function issueAccessToken(): string
     {
         $token = Str::random(48);
-        $this->forceFill(['access_token_hash' => self::hashToken($token)])->save();
+        $this->forceFill(['access_token_hash' => self::hashToken($token), 'link_sent_at' => now()])->save();
 
         return $token;
     }

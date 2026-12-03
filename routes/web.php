@@ -85,6 +85,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::patch('/price', 'price')->name('price');
         Route::get('/incoming/create', 'incomingForm')->name('incoming.create');
         Route::post('/incoming', 'incomingStore')->name('incoming.store');
+        Route::get('/send', 'sendForm')->name('send');
+        Route::post('/send', 'send')->name('send.store');
         Route::post('/{letter}/link', 'newLink')->name('link');
         Route::post('/{letter}/pay', 'pay')->name('pay');
         Route::get('/{letter}/print', 'print')->name('print');

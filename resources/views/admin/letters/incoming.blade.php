@@ -29,7 +29,9 @@
             <p class="limits-muted" id="pages-note">Каждую страницу — отдельным фото, ровно и при хорошем свете.</p></div>
         <div class="form-group"><label>Текст (необязательно — если письмо набрано) <textarea class="form-control" name="body" rows="6" maxlength="{{ $rules['chars_per_sheet'] * \App\Models\Letter::MAX_SHEETS }}">{{ old('body') }}</textarea></label></div>
         <p class="limits-muted">Цена для родственника: листы (по числу страниц, а без фото — по тексту) × {{ number_format($rules['sheet'], 0, ',', ' ') }} ₸ + отправка {{ number_format($rules['send'], 0, ',', ' ') }} ₸. Письмо на 1 странице — {{ number_format(\App\Models\Letter::quoteIncoming(0, 1, $rules)['total_minor'] / 100, 0, ',', ' ') }} ₸.</p>
-        <button class="btn btn-primary" id="incoming-submit">Сохранить и получить ссылку</button>
+        <input type="hidden" name="later" id="incoming-later" value="0">
+        <button class="btn btn-primary" id="incoming-submit" value="0">Сохранить и получить ссылку</button>
+        <button class="btn" id="incoming-later-submit" value="1">Сохранить, отправить потом (рассылкой)</button>
         <a class="btn" href="{{ route('admin.letters.index', ['direction' => 'from_prisoner']) }}">Отмена</a>
     </form>
 </section>
@@ -60,14 +62,19 @@
  });
  input.addEventListener('change', async () => {
   if (input.files.length > max) { alert('Не больше ' + max + ' страниц.'); input.value = ''; return; }
-  submit.disabled = true; note.textContent = 'Готовим фото…';
+  const later = document.getElementById('incoming-later-submit');
+  submit.disabled = later.disabled = true; note.textContent = 'Готовим фото…';
   try {
    const files = await Promise.all(Array.from(input.files).map(shrink));
    const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files;
   } catch (e) { /* отправим как есть */ }
-  submit.disabled = false; note.textContent = 'Страниц: ' + input.files.length + '.';
+  submit.disabled = later.disabled = false; note.textContent = 'Страниц: ' + input.files.length + '.';
  });
- document.getElementById('incoming-form').addEventListener('submit', (e) => { e.submitter && (e.submitter.disabled = true); });
+ document.getElementById('incoming-form').addEventListener('submit', (e) => {
+  // Значение нажатой кнопки — в скрытое поле: выключенная кнопка своё значение не отправляет.
+  document.getElementById('incoming-later').value = e.submitter && e.submitter.value === '1' ? '1' : '0';
+  e.submitter && (e.submitter.disabled = true);
+ });
 })();
 </script>
 @endpush

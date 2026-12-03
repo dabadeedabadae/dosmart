@@ -17,6 +17,7 @@
         <a class="limits-tab @if($direction === $key) is-active @endif" href="{{ route('admin.letters.index', ['direction' => $key]) }}">{{ $label }} <span>{{ $directionCounts[$key] ?? 0 }}</span></a>
     @endforeach
     <a class="btn btn-primary" href="{{ route('admin.letters.incoming.create') }}">Новое письмо от осуждённого</a>
+    <a class="btn" href="{{ route('admin.letters.send') }}">Рассылка <span>{{ $waitingSend }}</span></a>
 </nav>
 @if(session('incoming_link'))
     @php($link = session('incoming_link'))
@@ -61,7 +62,7 @@
                 <p class="limits-muted">Листов: {{ $letter->sheets }} · фото: {{ $letter->photos_count }}</p>
                 @if($letter->isIncoming())
                 <p class="limits-muted">От кого: <a href="{{ route('admin.prisoners.show', $letter->prisoner) }}">{{ $letter->prisoner->full_name }}</a>, {{ $letter->prisoner->institution->name }}@if($letter->prisoner->squad), отряд {{ $letter->prisoner->squad }}@endif<br>
-                Кому: <strong>{{ $letter->relative_name }}</strong>, {{ $letter->relative_phone }}<br>
+                Кому: <strong>{{ $letter->relative_name }}</strong>, {{ $letter->relative_phone }}@if(! $letter->link_sent_at && $letter->status === 'new') · <strong>ссылка ещё не отправлена</strong>@endif<br>
                 @else
                 <p class="limits-muted">Кому: <a href="{{ route('admin.prisoners.show', $letter->prisoner) }}">{{ $letter->prisoner->full_name }}</a>, {{ $letter->prisoner->institution->name }}@if($letter->prisoner->squad), отряд {{ $letter->prisoner->squad }}@endif<br>
                 От кого: <strong>{{ $letter->sender_name }}</strong>, {{ $letter->sender_phone }}<br>

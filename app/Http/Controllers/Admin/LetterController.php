@@ -33,6 +33,7 @@ class LetterController extends Controller
             'letters' => $letters, 'status' => $status, 'statuses' => $statuses, 'direction' => $direction, 'rules' => Setting::letterRules(),
             'counts' => Letter::where('direction', $direction)->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'directionCounts' => Letter::where('status', 'new')->selectRaw('direction, count(*) as total')->groupBy('direction')->pluck('total', 'direction'),
+            'waitingSend' => Letter::where('direction', 'from_prisoner')->where('status', 'new')->whereNull('link_sent_at')->count(),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -94,7 +95,8 @@ class LetterController extends Controller
         }
         $body = $data['body'] ?? '';
         $quote = Letter::quoteIncoming(Letter::chars($body), count($pages), $rules);
-        [$letter, $token] = DB::transaction(function () use ($found, $data, $body, $quote, $pages) {
+        $later = $request->boolean('later');
+        [$letter, $token] = DB::transaction(function () use ($found, $data, $body, $quote, $pages, $later) {
             $letter = Prisoner::findOrFail($found->first()->id)->letters()->create([
                 'direction' => 'from_prisoner', 'sender_name' => '', 'sender_phone' => '',
                 'relative_name' => trim($data['relative_name']), 'relative_phone' => $data['relative_phone'],
@@ -106,8 +108,18 @@ class LetterController extends Controller
                 $letter->photos()->create(['kind' => 'letter_page', 'mime' => $file->getMimeType(), 'data' => base64_encode($file->get())]);
             }
 
+            if ($later) {
+                $letter->save();
+
+                return [$letter, null];
+            }
+
             return [$letter, $letter->issueAccessToken()];
         });
+        if ($token === null) {
+            return redirect()->route('admin.letters.send')
+                ->with('success', 'Письмо '.$letter->number().' сохранено и ждёт рассылки.');
+        }
 
         return $this->withLink($letter, $token, 'Письмо '.$letter->number().' создано. Отправьте родственнику сообщение — ссылка показывается один раз.');
     }
@@ -118,6 +130,46 @@ class LetterController extends Controller
         abort_unless($letter->isIncoming() && $letter->status !== 'rejected', 404);
 
         return $this->withLink($letter, $letter->issueAccessToken(), 'Новая ссылка для '.$letter->number().'. Старая больше не работает.');
+    }
+
+    /** Рассылка: письма без отправленной ссылки, по группам из SEND_GROUP (последняя — сколько осталось). */
+    public function sendForm()
+    {
+        $query = Letter::where('direction', 'from_prisoner')->where('status', 'new')->whereNull('link_sent_at');
+        $waiting = (clone $query)->count();
+        $letters = $query->with('prisoner.institution')->orderBy('id')->limit(Letter::SEND_GROUP * 40)->get();
+
+        return response()->view('admin.letters.send', [
+            'groups' => $letters->chunk(Letter::SEND_GROUP)->values(), 'waiting' => $waiting, 'sent' => session('sent_links', []),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    /** Выдаёт ссылки сразу на группу писем и показывает готовые сообщения для WhatsApp. */
+    public function send(Request $request)
+    {
+        $ids = $request->validate([
+            'ids' => 'required|array|min:1|max:'.Letter::SEND_GROUP,
+            'ids.*' => 'integer|distinct',
+        ])['ids'];
+        $sent = DB::transaction(function () use ($ids) {
+            // Под блокировкой берём только те, что ещё ждут: если коллега уже отправил группу, второй раз не выдаём.
+            $letters = Letter::whereIn('id', $ids)->where('direction', 'from_prisoner')->where('status', 'new')
+                ->whereNull('link_sent_at')->orderBy('id')->lockForUpdate()->get();
+
+            return $letters->map(function (Letter $letter) {
+                $token = $letter->issueAccessToken();
+                $letter->load('prisoner.institution');
+
+                return ['number' => $letter->number(), 'relative' => $letter->relative_name, 'phone' => $letter->relative_phone,
+                    'text' => $letter->whatsAppText($token), 'wa' => $letter->whatsAppUrl($token)];
+            })->all();
+        });
+        if ($sent === []) {
+            return redirect()->route('admin.letters.send')->withErrors(['ids' => 'Эту группу уже отправили. Обновите страницу.']);
+        }
+
+        return redirect()->route('admin.letters.send')->with('sent_links', $sent)
+            ->with('success', 'Ссылки готовы: '.count($sent).'. Откройте WhatsApp по каждой и отправьте сообщение.');
     }
 
     private function withLink(Letter $letter, string $token, string $message)
