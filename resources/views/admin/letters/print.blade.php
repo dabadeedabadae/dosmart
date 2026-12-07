@@ -27,7 +27,7 @@ body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.45
 <body>
 @php($pages = $letter->photos->where('kind', 'letter_page')->values())
 @php($photos = $letter->photos->where('kind', '!=', 'letter_page')->values())
-<div class="no-print"><button onclick="window.print()">Печать</button> Листов текста: {{ $letter->sheets }}, страниц письма (фото): {{ $pages->count() }}, фото: {{ $photos->count() }}.</div>
+<div class="no-print"><button onclick="window.print()">Печать</button> Листов к оплате: {{ $letter->sheets }}, страниц письма (фото): {{ $pages->count() }}, фото: {{ $photos->count() }}.</div>
 <div class="sheet">
     <div class="head"><strong>DOSMART market · письмо {{ $letter->number() }}</strong><span>{{ $letter->created_at->timezone('Asia/Almaty')->format('d.m.Y') }}</span></div>
     <table class="meta">

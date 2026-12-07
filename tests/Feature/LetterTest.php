@@ -48,6 +48,11 @@ class LetterTest extends TestCase
         $this->assertSame(2, Letter::quote(3001, 0)['sheets']);
         $this->assertSame(0, Letter::quote(0, 0)['sheets']);
 
+        // Письмо от родственника: страница рукописного письма = лист (300 ₸), а не фото (150 ₸).
+        $this->assertSame(['sheets' => 2, 'photos' => 0, 'sheet_minor' => 60000, 'photo_minor' => 0, 'send_minor' => 50000, 'total_minor' => 110000],
+            Letter::quoteFromRelative(0, 2, 0));
+        $this->assertSame(3 * 30000 + 15000 + 50000, Letter::quoteFromRelative(10, 2, 1)['total_minor']); // 1 лист текста + 2 страницы + 1 фото
+
         Setting::put(Setting::LETTER_SHEET, '400');
         Setting::put(Setting::LETTER_CHARS_PER_SHEET, '1000');
         $this->assertSame(3 * 40000 + 50000, Letter::quote(2500, 0)['total_minor']);
@@ -66,10 +71,10 @@ class LetterTest extends TestCase
         $this->post('/letters', $this->form(['prisoner_name' => 'Нет Такого Человека']))->assertSessionHasErrors('prisoner_name');
         $this->assertSame(0, Letter::count());
 
-        // Только фото рукописного письма, без текста: 2 фото × 150 + 500 = 800 ₸.
-        $this->post('/letters', $this->form(['body' => '', 'pages' => $this->images(2)]))->assertRedirect('/letters')->assertSessionHas('letter.price', 800);
+        // Только фото рукописного письма, без текста: 2 страницы × 300 + 500 = 1 100 ₸.
+        $this->post('/letters', $this->form(['body' => '', 'pages' => $this->images(2)]))->assertRedirect('/letters')->assertSessionHas('letter.price', 1100);
         $letter = Letter::firstOrFail();
-        $this->assertSame(['', 0, 2, 80000], [$letter->body, $letter->sheets, $letter->photos_count, $letter->price_minor]);
+        $this->assertSame(['', 2, 0, 110000], [$letter->body, $letter->sheets, $letter->photos_count, $letter->price_minor]);
         $this->assertSame(['letter_page', 'letter_page'], $letter->photos()->orderBy('id')->pluck('kind')->all());
     }
 
@@ -80,11 +85,11 @@ class LetterTest extends TestCase
         $this->get('/letters?institution_id='.$this->institution->id.'&prisoner_name='.rawurlencode('Абашкин'))->assertOk()
             ->assertSee('value="Абашкин"', false)->assertSee('value="'.$this->institution->id.'" selected', false);
 
-        // Текст (1 лист) + 2 страницы письма + 2 фото: 300 + 4 × 150 + 500 = 1 400 ₸.
+        // Текст (1 лист) + 2 страницы письма + 2 фото: 3 × 300 + 2 × 150 + 500 = 1 700 ₸.
         $this->post('/letters', $this->form(['pages' => $this->images(2), 'photos' => [UploadedFile::fake()->image('family.png', 400, 300), UploadedFile::fake()->image('cat.jpg', 300, 300)]]))
             ->assertRedirect('/letters')->assertSessionHas('letter.number', 'П-'.Letter::first()->id);
         $letter = Letter::firstOrFail();
-        $this->assertSame([$this->prisoner->id, 1, 4, 140000, 'new'], [$letter->prisoner_id, $letter->sheets, $letter->photos_count, $letter->price_minor, $letter->status]);
+        $this->assertSame([$this->prisoner->id, 3, 2, 170000, 'new'], [$letter->prisoner_id, $letter->sheets, $letter->photos_count, $letter->price_minor, $letter->status]);
         $this->assertSame(['letter_page', 'letter_page', 'photo', 'photo'], $letter->photos()->orderBy('id')->pluck('kind')->all());
 
         // Сотрудник: пять настроек в админке, цена созданного письма не меняется.
@@ -95,9 +100,9 @@ class LetterTest extends TestCase
         $this->patch('/admin/letters/price', ['sheet' => -1, 'photo' => 200, 'send' => 600, 'max_photos' => 5, 'chars_per_sheet' => 2000])->assertSessionHasErrors('sheet');
         $this->patch('/admin/letters/price', ['sheet' => 350, 'photo' => 200, 'send' => 600, 'max_photos' => 3, 'chars_per_sheet' => 2000])->assertSessionHasNoErrors();
         $this->assertSame(['sheet' => 350, 'photo' => 200, 'send' => 600, 'max_photos' => 3, 'chars_per_sheet' => 2000], Setting::letterRules());
-        $this->assertSame(140000, $letter->fresh()->price_minor);
+        $this->assertSame(170000, $letter->fresh()->price_minor);
         $this->get('/admin/letters')->assertOk()->assertSee('П-'.$letter->id)->assertSee('Абашкина Мария')
-            ->assertSee('name="sheet"', false)->assertSee('value="350"', false)->assertSee('Листов: 1 · фото: 4');
+            ->assertSee('name="sheet"', false)->assertSee('value="350"', false)->assertSee('Листов: 3 · фото: 2');
 
         $this->get('/admin/letters/'.$letter->id.'/print')->assertStatus(409);
         $this->post('/admin/letters/'.$letter->id.'/pay', ['payment_reference' => 'kaspi-55', 'payment_verified' => '1'])->assertSessionHasNoErrors();

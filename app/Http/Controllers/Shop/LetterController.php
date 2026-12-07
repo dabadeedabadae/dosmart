@@ -79,7 +79,7 @@ class LetterController extends Controller
                 : 'Такого человека нет в списке учреждения. Проверьте ФИО — полностью, как в документах.']);
         }
         $body = $data['body'] ?? '';
-        $quote = Letter::quote(Letter::chars($body), count($pages) + count($photos), $rules);
+        $quote = Letter::quoteFromRelative(Letter::chars($body), count($pages), count($photos), $rules);
         $letter = DB::transaction(function () use ($found, $data, $body, $quote, $pages, $photos) {
             $letter = Prisoner::findOrFail($found->first()->id)->letters()->create([
                 'sender_name' => trim($data['sender_name']), 'sender_phone' => $data['sender_phone'], 'body' => $body,

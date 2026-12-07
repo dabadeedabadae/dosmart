@@ -87,6 +87,18 @@ class Letter extends Model
         ];
     }
 
+    /**
+     * Письмо от родственника: страница рукописного письма — это лист (как лист текста), а не фото.
+     * Листы = листы текста + страницы письма; фото — только семейные и другие фото.
+     */
+    public static function quoteFromRelative(int $chars, int $pages, int $photos, ?array $rules = null): array
+    {
+        $rules ??= Setting::letterRules();
+        $textSheets = $chars > 0 ? (int) ceil($chars / $rules['chars_per_sheet']) : 0;
+
+        return self::quote($chars, $photos, $rules, $textSheets + max(0, $pages));
+    }
+
     /** Знаки текста так же, как считает браузер (переводы строк — по одному знаку). */
     public static function chars(?string $body): int
     {

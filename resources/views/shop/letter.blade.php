@@ -39,7 +39,7 @@
 </div>
 <h2>Правила</h2>
 <ol class="checkout-note" style="padding-left:18px;margin:0 0 12px">
-<li>Цена: лист текста — {{ $tenge($rules['sheet']) }} (до {{ number_format($rules['chars_per_sheet'], 0, ',', ' ') }} знаков), каждое фото, в том числе фото страниц письма, — {{ $tenge($rules['photo']) }}, отправка — {{ $tenge($rules['send']) }}. Окончательную сумму покажем после отправки.</li>
+<li>Цена: лист текста — {{ $tenge($rules['sheet']) }} (до {{ number_format($rules['chars_per_sheet'], 0, ',', ' ') }} знаков), страница рукописного письма — тоже {{ $tenge($rules['sheet']) }}, каждое фото — {{ $tenge($rules['photo']) }}, отправка — {{ $tenge($rules['send']) }}. Окончательную сумму покажем после отправки.</li>
 <li>Текст — до {{ \App\Models\Letter::MAX_SHEETS }} листов, фото — не больше {{ $rules['max_photos'] }} всего.</li>
 <li>DoSmart доставляет письмо в учреждение. По закону переписка осуждённых проходит через администрацию и может быть ею проверена.</li>
 <li>Нельзя: угрозы, оскорбления, сведения о преступлениях, планы побега, шифр и тайнопись, телефоны и адреса третьих лиц, запрещённые изображения. Такое письмо не будет доставлено, оплата вернётся.</li>
@@ -63,11 +63,11 @@
  const money = (v) => v.toLocaleString('ru-RU').replace(/ /g, ' ') + ' ₸';
  const q = (k) => document.querySelector('[data-q="' + k + '"]');
  const update = () => {
-  const chars = body.value.trim().length, sheets = chars > 0 ? Math.ceil(chars / R.chars) : 0;
-  const n = pages.files.length + photos.files.length;
+  const chars = body.value.trim().length, textSheets = chars > 0 ? Math.ceil(chars / R.chars) : 0;
+  const sheets = textSheets + pages.files.length, n = photos.files.length; // страница письма = лист
   q('sheets').textContent = sheets; q('photos').textContent = n;
   q('total').textContent = money(sheets * R.sheet + n * R.photo + R.send);
-  count.textContent = chars ? chars + ' знаков — листов: ' + sheets + ' (до ' + R.chars + ' знаков на лист).' : 'Текст можно не набирать, если прикладываете фото письма.';
+  count.textContent = chars ? chars + ' знаков — листов: ' + textSheets + ' (до ' + R.chars + ' знаков на лист).' : 'Текст можно не набирать, если прикладываете фото письма.';
  };
  // Сжимаем в браузере до 1600 px по длинной стороне, JPEG 0.8: ~300 КБ вместо 5 МБ.
  const shrink = (file) => new Promise((resolve) => {
