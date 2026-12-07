@@ -1,9 +1,9 @@
 @extends('shop.layout')
-@section('title', 'Пополнить счёт — Dosmart')
+@section('title', 'Пополнить авансовый счёт — Dosmart')
 @section('body-class', 'checkout-page')
 @section('content')
 <div class="checkout-wrap">
-<div class="checkout-heading"><span class="checkout-kicker">ПОПОЛНЕНИЕ СЧЁТА</span><h1>Пополнить счёт близкого</h1><p>Оставьте заявку, оплатите через Kaspi — сотрудник DoSmart проверит поступление и зачислит деньги. Регистрация не нужна.</p></div>
+<div class="checkout-heading"><span class="checkout-kicker">АВАНСОВЫЙ СЧЁТ</span><h1>Пополнить авансовый счёт</h1><p>Авансовый счёт — ваш, как родственника. Близкий заказывает товары на планшете, а оплата списывается с вашего авансового счёта. Оставьте заявку, оплатите через Kaspi — сотрудник DoSmart проверит поступление и зачислит деньги. Регистрация не нужна.</p></div>
 @if(session('topup'))
 <div class="checkout-section-note" role="status" style="margin-bottom:20px">
 <strong>Заявка {{ session('topup')['number'] }} на {{ number_format(session('topup')['amount'], 0, ',', ' ') }} ₸ принята.</strong><br>
@@ -26,15 +26,16 @@
 </section>
 <aside class="checkout-panel checkout-summary"><h2>Правила пополнения</h2>
 <ol class="checkout-note" style="padding-left:18px;margin:0 0 12px">
-<li>Пополнение — это денежный перевод осуждённому (ст. 108 УИК РК): не чаще {{ $perMonth }} раз в месяц и не больше {{ $cap }} МРП в месяц на одного человека. Сайт не даст оформить больше.</li>
-<li>Деньги можно тратить только на товары DoSmart на планшете и только в пределах месячной нормы покупок по условиям содержания (ст. 105 УИК РК). Неизрасходованный остаток переносится на следующие месяцы.</li>
+<li>Авансовый счёт открывается на ваше имя и привязан к вашему близкому. Пополнение приравнивается к денежному переводу осуждённому (ст. 108 УИК РК): не чаще {{ $perMonth }} раз в месяц и не больше {{ $cap }} МРП в месяц на одного человека. Сайт не даст оформить больше.</li>
+<li>Деньги с авансового счёта идут только на оплату товаров DoSmart, которые ваш близкий заказывает на планшете, и только в пределах месячной нормы покупок по условиям содержания (ст. 105 УИК РК). Неизрасходованный остаток переносится на следующие месяцы.</li>
 <li>Деньги зачисляются после проверки поступления сотрудником DoSmart, обычно в часы работы магазина.</li>
 <li>Если перевод нельзя зачислить (превышен лимит, человека перевели или освободили), деньги вернутся отправителю на ту же карту.</li>
-<li>Неизрасходованный остаток при освобождении выдаётся по заявлению.</li>
+<li>Остаток авансового счёта можно вернуть по заявлению на ту же карту, с которой он был пополнен, — напишите нам в WhatsApp.</li>
 <li>Пополнение не анонимное: ваши ФИО и телефон попадут в реестр, который получает учреждение.</li>
 <li>Один платёж — одна заявка. Номер заявки обязательно укажите в комментарии Kaspi.</li>
 </ol>
 <label class="checkout-consent"><input type="checkbox" name="rules" value="1" required><span>С правилами согласен(на) и даю согласие на обработку моих ФИО и номера для зачисления и связи. <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Подробнее</a></span></label>
+<label class="checkout-consent"><input type="checkbox" name="offer" value="1" required @checked(old('offer'))><span>Я принимаю условия <a href="{{ route('offer') }}" target="_blank" rel="noopener">публичной оферты</a> об авансовом счёте.</span></label>
 <button class="btn btn-primary btn-block btn-lg" id="topup-submit" @unless($open) disabled data-closed="1" @endunless>Оставить заявку</button>
 @unless($open)<p class="checkout-note" style="margin-top:8px">{{ \App\Models\Setting::TOPUP_CLOSED_MESSAGE }}</p>@endunless
 </aside></div></form></div>

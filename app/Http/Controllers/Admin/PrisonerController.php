@@ -145,7 +145,7 @@ class PrisonerController extends Controller
     {
         $prisoner->forceFill(['reviewed_at' => now()])->save();
 
-        return back()->with('success', 'Регистрация проверена. Покупки со счёта доступны.');
+        return back()->with('success', 'Регистрация проверена. Покупки с авансового счёта доступны.');
     }
 
     /** Если под человеком зарегистрировался кто-то другой — сбрасываем пароль, вопрос и код для родственников. */
@@ -247,7 +247,7 @@ class PrisonerController extends Controller
                 ? 'Этот платёж уже использован для пополнения.' : 'Такое заявление уже зарегистрировано.']);
         }
 
-        return back()->with('success', 'Счёт пополнен на '.number_format((float) $data['amount'], 2, ',', ' ').' ₸.');
+        return back()->with('success', 'Авансовый счёт пополнен на '.number_format((float) $data['amount'], 2, ',', ' ').' ₸.');
     }
 
     public function tabletCode(Institution $institution)
@@ -336,6 +336,7 @@ class PrisonerController extends Controller
             'counts' => DepositRequest::selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status'),
             'relative' => $requests->getCollection()->mapWithKeys(fn ($r) => [$r->id => $this->relativeTransfersThisMonth($r->prisoner)]),
             'topUpOpen' => \App\Models\Setting::topUpOpen(),
+            'sellerDetails' => \App\Models\Setting::sellerDetails(),
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -343,9 +344,21 @@ class PrisonerController extends Controller
     public function toggleTopUp(Request $request)
     {
         $open = $request->validate(['open' => 'required|boolean'])['open'];
+        if ($open && \App\Models\Setting::sellerDetails() === '') {
+            return back()->withErrors(['open' => 'Сначала впишите реквизиты продавца для публичной оферты.']);
+        }
         \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, $open ? '1' : '0');
 
         return back()->with('success', $open ? 'Приём заявок на пополнение открыт.' : 'Приём заявок на пополнение закрыт: форма видна, но отправить заявку нельзя.');
+    }
+
+    /** Реквизиты продавца для страницы «Публичная оферта». */
+    public function sellerDetails(Request $request)
+    {
+        $details = $request->validate(['seller_details' => 'required|string|max:2000'])['seller_details'];
+        \App\Models\Setting::put(\App\Models\Setting::SELLER_DETAILS, trim($details));
+
+        return back()->with('success', 'Реквизиты для оферты сохранены.');
     }
 
     public function creditRequest(Request $request, DepositRequest $depositRequest)
@@ -385,7 +398,7 @@ class PrisonerController extends Controller
             throw ValidationException::withMessages(['payment_reference' => 'Этот платёж уже использован для пополнения.']);
         }
 
-        return back()->with('success', 'Заявка '.$depositRequest->number().' зачислена на счёт.');
+        return back()->with('success', 'Заявка '.$depositRequest->number().' зачислена на авансовый счёт.');
     }
 
     public function rejectRequest(Request $request, DepositRequest $depositRequest)
@@ -515,7 +528,7 @@ class PrisonerController extends Controller
                 }
                 if ($target === 'reversed' && $transfer->status === 'confirmed') {
                     if ($prisoner->balance_minor < $transfer->amount_minor) {
-                        throw ValidationException::withMessages(['reason' => 'На счёте недостаточно средств для сторнирования.']);
+                        throw ValidationException::withMessages(['reason' => 'На авансовом счёте недостаточно средств для сторнирования.']);
                     }
                     $prisoner->decrement('balance_minor', $transfer->amount_minor);
                 } elseif ($target !== 'rejected' || $transfer->status !== 'pending') {

@@ -54,7 +54,9 @@ class TopUpController extends Controller
             'sender_phone' => ['required', 'regex:/^\+7[0-9]{10}$/'],
             'amount' => 'required|integer|min:500|max:1000000',
             'rules' => 'accepted',
+            'offer' => 'accepted',
         ], [
+            'offer.accepted' => 'Подтвердите, что согласны с публичной офертой.',
             'sender_phone.regex' => 'Укажите номер WhatsApp в формате +7 705 621 8748.',
             'rules.accepted' => 'Подтвердите, что согласны с правилами пополнения.',
             'amount.min' => 'Минимальная сумма — 500 ₸.',
@@ -80,6 +82,7 @@ class TopUpController extends Controller
 
             return $prisoner->depositRequests()->create([
                 'sender_name' => trim($data['sender_name']), 'sender_phone' => $data['sender_phone'], 'amount_minor' => $amount,
+                'offer_accepted_at' => now(), 'offer_version' => Setting::OFFER_VERSION,
             ]);
         });
 

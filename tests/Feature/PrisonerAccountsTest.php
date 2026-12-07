@@ -111,7 +111,7 @@ class PrisonerAccountsTest extends TestCase
         $order = Order::firstOrFail();
         $this->assertSame('paid', $order->payment_status);
         $this->assertNull($order->parcel_state);
-        $this->get('/admin/orders/'.$order->id)->assertOk()->assertSee('Покупка со счёта Dosmart');
+        $this->get('/admin/orders/'.$order->id)->assertOk()->assertSee('Покупка с авансового счёта');
 
         // Лимит считается только по товарам: доставка 3 000 ₸ в него не входит.
         $prisoner->forceFill(['spending_mode' => 'custom', 'monthly_limit_minor' => 200000, 'limit_started_on' => '2026-11-01'])->save();
@@ -125,7 +125,7 @@ class PrisonerAccountsTest extends TestCase
             ->assertJsonPath('limit_carried_minor', 99950)->assertJsonPath('monthly_limit_minor', 200000);
         $this->withToken($token)->postJson($path, $next)->assertCreated();
         $this->withToken($token)->postJson($path, $this->purchaseData($product->id))->assertUnprocessable()
-            ->assertJsonPath('errors.balance.0', 'На счёте недостаточно денег.');
+            ->assertJsonPath('errors.balance.0', 'На авансовом счёте недостаточно денег.');
 
         $refund = ['status' => 'refunded', 'refund_amount' => '4000.50', 'refund_verified' => '1', 'comment' => 'Тестовый возврат'];
         $this->patch('/admin/orders/'.$order->id.'/status', $refund)->assertSessionHasNoErrors();

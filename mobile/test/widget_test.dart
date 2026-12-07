@@ -323,7 +323,7 @@ void main() {
         'pin': '482915',
         'pin_confirmation': '482915',
       });
-      expect(find.text('Купить со счёта'), findsOneWidget);
+      expect(find.text('Купить с авансового счёта'), findsOneWidget);
       expect(find.text('Заказать через родственника'), findsOneWidget);
       expect(find.text('Настройки'), findsOneWidget);
       expect(find.text('Выйти'), findsOneWidget);
@@ -415,7 +415,7 @@ void main() {
         'pin': '735102',
         'pin_confirmation': '735102',
       });
-      expect(find.text('Купить со счёта'), findsOneWidget);
+      expect(find.text('Купить с авансового счёта'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       store.dispose();
     },
@@ -488,7 +488,7 @@ void main() {
       'birth_date': '1990-03-15',
       'secret': '111111',
     });
-    expect(find.text('Купить со счёта'), findsOneWidget);
+    expect(find.text('Купить с авансового счёта'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     store.dispose();
   });

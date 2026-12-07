@@ -8,14 +8,24 @@
 <header class="limits-hero">
     <div><span class="limits-kicker">Учёт лимитов</span>
     <h1 class="page-title">Заявки родственников</h1>
-    <p>Родственник оставляет заявку на сайте («Пополнить счёт») и платит через Kaspi с номером заявки в комментарии. Сверьте поступление в Kaspi Pay и зачислите. Сверх лимита ст. 108 (2 перевода и 20 МРП в месяц) система не зачислит — отклоните и верните деньги.</p></div>
+    <p>Родственник оставляет заявку на сайте («Пополнить авансовый счёт») и платит через Kaspi с номером заявки в комментарии. Сверьте поступление в Kaspi Pay и зачислите. Сверх лимита ст. 108 (2 перевода и 20 МРП в месяц) система не зачислит — отклоните и верните деньги.</p></div>
 </header>
 <section class="card limits-panel" style="margin-bottom:16px">
     <form method="POST" action="{{ route('admin.prisoners.requests.topup') }}" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">@csrf @method('PATCH')
         <strong>Приём заявок на сайте: {{ $topUpOpen ? 'открыт' : 'закрыт' }}</strong>
         <input type="hidden" name="open" value="{{ $topUpOpen ? 0 : 1 }}">
         <button class="btn {{ $topUpOpen ? '' : 'btn-primary' }}">{{ $topUpOpen ? 'Закрыть приём' : 'Открыть приём' }}</button>
-        <span class="limits-muted">Когда закрыт, кнопка «Пополнить счёт» на сайте остаётся, форму можно заполнить, но кнопка «Оставить заявку» неактивна: «{{ \App\Models\Setting::TOPUP_CLOSED_MESSAGE }}»</span>
+        @error('open')<p class="limits-warn">{{ $message }}</p>@enderror
+        <span class="limits-muted">Когда закрыт, кнопка «Авансовый счёт» на сайте остаётся, форму можно заполнить, но кнопка «Оставить заявку» неактивна: «{{ \App\Models\Setting::TOPUP_CLOSED_MESSAGE }}»</span>
+    </form>
+</section>
+<section class="card limits-panel" style="margin-bottom:16px">
+    <form method="POST" action="{{ route('admin.prisoners.requests.seller') }}" class="limits-form">@csrf @method('PATCH')
+        <div class="form-group"><label>Реквизиты продавца для <a href="{{ route('offer') }}" target="_blank" rel="noopener">публичной оферты</a> (наименование ТОО/ИП, БИН/ИИН, адрес, телефон, e-mail)
+            <textarea class="form-control" name="seller_details" rows="4" maxlength="2000" required>{{ old('seller_details', $sellerDetails) }}</textarea></label></div>
+        @error('seller_details')<p class="limits-warn">{{ $message }}</p>@enderror
+        <button class="btn">Сохранить реквизиты</button>
+        @if($sellerDetails === '')<p class="limits-warn">Реквизиты не заполнены — приём пополнений открыть нельзя.</p>@endif
     </form>
 </section>
 <nav class="limits-tabs" aria-label="Статус">
@@ -46,7 +56,7 @@
                             <div class="form-group"><label>№ платежа Kaspi <input class="form-control" name="payment_reference" maxlength="100" required></label></div>
                         </div>
                         <label class="limits-check"><input type="checkbox" name="payment_verified" value="1" required> Поступление сверено в Kaspi Pay</label>
-                        <button class="btn btn-primary">Зачислить на счёт</button>
+                        <button class="btn btn-primary">Зачислить на авансовый счёт</button>
                     </form>
                     <details class="limits-more"><summary>Отклонить</summary>
                         <form method="post" action="{{ route('admin.prisoners.requests.reject', $deposit) }}" class="limits-form">

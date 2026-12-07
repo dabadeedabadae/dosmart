@@ -46,6 +46,7 @@ Route::get('/o/{code}/receipt', [PilotController::class, 'receipt'])->middleware
 Route::get('/help/{topic?}', [ConsumerHelpController::class, 'show'])->name('shop.help');
 Route::get('/help/documents/consumer-guide', [ConsumerHelpController::class, 'download'])->name('shop.help.download');
 Route::view('/privacy', 'shop.privacy')->name('privacy');
+Route::get('/offer', fn () => response()->view('shop.offer', ['seller' => App\Models\Setting::sellerDetails()])->header('Cache-Control', 'no-store'))->name('offer');
 Route::controller(App\Http\Controllers\Shop\LetterController::class)->prefix('letters')->name('letters.')->group(function () {
     Route::get('/', 'form')->name('form');
     Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
@@ -111,6 +112,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/prisoners/people', 'people')->name('prisoners.people');
         Route::get('/prisoners/requests', 'requests')->name('prisoners.requests');
         Route::patch('/prisoners/requests/topup', 'toggleTopUp')->name('prisoners.requests.topup');
+        Route::patch('/prisoners/requests/seller', 'sellerDetails')->name('prisoners.requests.seller');
         Route::post('/prisoners/requests/{depositRequest}/credit', 'creditRequest')->name('prisoners.requests.credit');
         Route::post('/prisoners/requests/{depositRequest}/reject', 'rejectRequest')->name('prisoners.requests.reject');
         Route::get('/prisoners/create', 'create')->name('prisoners.create');

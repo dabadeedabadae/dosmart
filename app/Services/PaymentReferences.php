@@ -19,7 +19,7 @@ class PaymentReferences
 
     private const PLACES = [
         'letters' => ['payment_reference', 'письма'],
-        'prisoner_transfers' => ['payment_reference', 'пополнения счёта'],
+        'prisoner_transfers' => ['payment_reference', 'пополнения авансового счёта'],
         'orders' => ['kaspi_transaction_id', 'заказа'],
     ];
 

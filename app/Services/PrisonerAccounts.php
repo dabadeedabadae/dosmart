@@ -483,7 +483,7 @@ class PrisonerAccounts
             $prisoner = Prisoner::whereKey($profile->id)->lockForUpdate()->firstOrFail();
             abort_unless((int) $prisoner->institution_id === (int) $profile->institution_id && $institution->is_active, 401);
             if ($prisoner->needsReview()) {
-                throw ValidationException::withMessages(['balance' => 'Сотрудник магазина ещё не проверил вашу регистрацию: условия содержания и лимит. Покупка со счёта станет доступна после проверки.']);
+                throw ValidationException::withMessages(['balance' => 'Сотрудник магазина ещё не проверил вашу регистрацию: условия содержания и лимит. Покупка с авансового счёта станет доступна после проверки.']);
             }
             $prisoner->setRelation('institution', $institution);
             $existing = $prisoner->orders()->where('purchase_request_id', $data['request_id'])->first();
@@ -500,7 +500,7 @@ class PrisonerAccounts
                 throw ValidationException::withMessages(['items' => 'Сумма изменилась. Обновите корзину и проверьте итог.']);
             }
             if ($total > $prisoner->balance_minor) {
-                throw ValidationException::withMessages(['balance' => 'На счёте недостаточно денег.']);
+                throw ValidationException::withMessages(['balance' => 'На авансовом счёте недостаточно денег.']);
             }
             $purchasedAt = now();
             $remaining = $this->monthlyRemaining($prisoner, $purchasedAt);
@@ -526,7 +526,7 @@ class PrisonerAccounts
             $order->created_at = $purchasedAt;
             $order->save();
             $order->items()->createMany($quote['items']);
-            $order->statusHistory()->create(['status' => 'paid', 'comment' => 'Оплачено со счёта Dosmart.']);
+            $order->statusHistory()->create(['status' => 'paid', 'comment' => 'Оплачено с авансового счёта.']);
             $prisoner->decrement('balance_minor', $total);
 
             return $order;

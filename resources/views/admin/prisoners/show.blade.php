@@ -50,9 +50,9 @@
     </div>
 </header>
 
-<section class="limits-grid" aria-label="Счёт и лимиты">
+<section class="limits-grid" aria-label="Авансовый счёт и лимиты">
     <div class="limits-metric limits-metric-main">
-        <span>Счёт Dosmart</span>
+        <span>Авансовый счёт</span>
         <strong>{{ $tenge($profile['balance_minor']) }}</strong>
         <small>Доступно для покупок на планшете</small>
     </div>
@@ -82,8 +82,8 @@
 
 <div class="limits-columns">
     <section class="card limits-panel">
-        <h2 class="limits-heading">Пополнить счёт</h2>
-        <p class="limits-muted">Осуждённый подал заявление в администрации, деньги пришли на счёт магазина — внесите их сюда. Сумма на счёте осуждённого увеличится сразу.</p>
+        <h2 class="limits-heading">Пополнить авансовый счёт</h2>
+        <p class="limits-muted">Осуждённый подал заявление в администрации, деньги пришли на счёт магазина — внесите их сюда. Сумма на авансовом счёте увеличится сразу.</p>
         <form method="post" action="{{ route('admin.prisoners.deposit', $prisoner) }}" class="limits-form">
             @csrf
             <div class="limits-fields">
@@ -93,7 +93,7 @@
                 <div class="form-group"><label>№ платежа / выписки <input class="form-control" name="payment_reference" maxlength="100" required value="{{ old('payment_reference') }}" placeholder="Из банковской выписки"></label></div>
             </div>
             <label class="limits-check"><input type="checkbox" name="payment_verified" value="1" required> Поступление на счёт магазина и сумма сверены с выпиской</label>
-            <button class="btn btn-primary">Зачислить на счёт</button>
+            <button class="btn btn-primary">Зачислить на авансовый счёт</button>
         </form>
         <details class="limits-more">
             <summary>Деньги ещё не пришли — только зарегистрировать заявление</summary>
@@ -110,7 +110,7 @@
     </section>
 
     <section class="card limits-panel">
-        <h2 class="limits-heading">Движение по счёту</h2>
+        <h2 class="limits-heading">Движение по авансовому счёту</h2>
         <ul class="limits-ledger">
             @forelse($history as $row)
                 <li>
@@ -186,7 +186,7 @@
         @forelse($orders as $order)
             <tr>
                 <td><a href="{{ route('admin.orders.show', $order) }}">{{ $order->order_number }}</a><br><small>{{ $order->created_at->timezone('Asia/Almaty')->format('d.m.Y H:i') }}</small></td>
-                <td>{{ $order->prisoner_order_type === 'balance' ? 'Покупка со счёта' : 'Передача от родственника' }}</td>
+                <td>{{ $order->prisoner_order_type === 'balance' ? 'Покупка с авансового счёта' : 'Передача от родственника' }}</td>
                 <td>{{ $order->status_label }}@if($order->parcel_state)<br><small>{{ ['reserved' => 'Резерв нормы', 'delivered' => 'Учтена '.$order->delivered_at?->timezone('Asia/Almaty')->format('d.m.Y'), 'released' => 'Резерв снят'][$order->parcel_state] }}</small>@endif</td>
                 <td>{{ number_format($order->total, 2, ',', ' ') }} ₸
                     @if((float) $order->refund_amount > 0)<br><small>Возврат {{ number_format($order->refund_amount, 2, ',', ' ') }} ₸</small>@endif

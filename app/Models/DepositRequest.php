@@ -9,7 +9,7 @@ class DepositRequest extends Model
 {
     public const STATUSES = ['new' => 'Ждёт оплаты', 'credited' => 'Зачислено', 'rejected' => 'Отклонено'];
 
-    protected $fillable = ['sender_name', 'sender_phone', 'amount_minor'];
+    protected $fillable = ['sender_name', 'sender_phone', 'amount_minor', 'offer_accepted_at', 'offer_version'];
 
     protected $casts = ['amount_minor' => 'integer', 'handled_at' => 'datetime'];
 

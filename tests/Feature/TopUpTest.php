@@ -32,13 +32,13 @@ class TopUpTest extends TestCase
     private function form(array $over = []): array
     {
         return $over + ['institution_id' => $this->institution->id, 'prisoner_name' => 'абашкин  александр александрович',
-            'sender_name' => 'Абашкина Мария', 'sender_phone' => '+7 705 621 8748', 'amount' => 10000, 'rules' => '1'];
+            'sender_name' => 'Абашкина Мария', 'sender_phone' => '+7 705 621 8748', 'amount' => 10000, 'rules' => '1', 'offer' => '1'];
     }
 
     public function test_relative_tops_up_by_name_with_rules_and_sees_only_the_remaining_limit(): void
     {
         $this->get('/topup')->assertOk()->assertSee('Правила пополнения')->assertSee('ст. 108 УИК РК')->assertDontSee('Код');
-        $this->get('/shop')->assertSee('Пополнить счёт');
+        $this->get('/shop')->assertSee('Пополнить авансовый счёт');
 
         $check = fn (string $name) => $this->postJson('/topup/check', ['institution_id' => $this->institution->id, 'prisoner_name' => $name]);
         $check('Нет Такого Человека')->assertOk()->assertExactJson(['found' => false, 'namesakes' => false]);
@@ -88,7 +88,7 @@ class TopUpTest extends TestCase
     {
         \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, '0');
         // Кнопка на главной и форма остаются — просто «Оставить заявку» неактивна.
-        $this->get('/shop')->assertSee('Пополнить счёт');
+        $this->get('/shop')->assertSee('Пополнить авансовый счёт');
         $this->get('/topup')->assertOk()->assertSee('Оставить заявку')->assertSee('disabled data-closed="1"', false)
             ->assertSee('Приём заявок временно недоступен');
         // В обход кнопки сервер тоже не примет.
@@ -97,7 +97,12 @@ class TopUpTest extends TestCase
 
         // Сотрудник открывает приём в админке — всё работает.
         $this->actingAs(\App\Models\User::factory()->create());
-        $this->get('/admin/prisoners/requests')->assertSee('Приём заявок на сайте: закрыт');
+        $this->get('/admin/prisoners/requests')->assertSee('Приём заявок на сайте: закрыт')->assertSee('Реквизиты не заполнены');
+        // Без реквизитов продавца оферта неполная — открыть приём нельзя.
+        $this->patch('/admin/prisoners/requests/topup', ['open' => 1])->assertSessionHasErrors('open');
+        $this->assertFalse(\App\Models\Setting::topUpOpen());
+        $this->patch('/admin/prisoners/requests/seller', ['seller_details' => "ТОО «Тест»\nБИН 000000000000"])->assertSessionHasNoErrors();
+        $this->get('/offer')->assertOk()->assertSee('БИН 000000000000');
         $this->patch('/admin/prisoners/requests/topup', ['open' => 1])->assertSessionHasNoErrors();
         $this->get('/topup')->assertDontSee('data-closed="1"', false)->assertDontSee('Приём заявок временно недоступен');
         $this->post('/topup', $this->form())->assertRedirect('/topup');
@@ -112,5 +117,18 @@ class TopUpTest extends TestCase
         $this->assertFalse(\App\Models\Setting::topUpOpen());
         $this->patch('/admin/prisoners/requests/topup', ['open' => 1])->assertRedirect('/admin/login');
         $this->assertFalse(\App\Models\Setting::topUpOpen());
+    }
+
+    public function test_offer_page_and_consent_is_required_and_recorded(): void
+    {
+        $this->get('/offer')->assertOk()->assertSee('Публичная оферта об авансовом счёте')->assertSee('Реквизиты уточняются');
+        $this->get('/shop')->assertSee('Публичная оферта');
+        $this->get('/topup')->assertSee('публичной оферты')->assertSee('Пополнить авансовый счёт');
+        $this->post('/topup', $this->form(['offer' => null]))->assertSessionHasErrors(['offer' => 'Подтвердите, что согласны с публичной офертой.']);
+        $this->assertSame(0, DepositRequest::count());
+        $this->post('/topup', $this->form())->assertRedirect('/topup');
+        $deposit = DepositRequest::firstOrFail();
+        $this->assertSame(\App\Models\Setting::OFFER_VERSION, $deposit->offer_version);
+        $this->assertNotNull($deposit->offer_accepted_at);
     }
 }

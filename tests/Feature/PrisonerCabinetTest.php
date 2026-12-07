@@ -372,7 +372,7 @@ class PrisonerCabinetTest extends TestCase
 
         $order = Order::firstOrFail();
         $this->get('/admin/orders/'.$order->id.'/receipt')->assertOk()->assertSee('От кого (ФИО):')
-            ->assertSee('Экземпляр 3 из 3')->assertSee('Сам получатель — оплата со счёта Dosmart')->assertSee('Иванов Иван Петрович');
+            ->assertSee('Экземпляр 3 из 3')->assertSee('Сам получатель — оплата с авансового счёта')->assertSee('Иванов Иван Петрович');
         $this->get($base)->assertOk()->assertSee('Оператор Айжан')->assertSee('Доставка в лимит не входит')->assertSee('Сбросить регистрацию');
     }
 }

@@ -20,6 +20,12 @@ class Setting extends Model
     /** Приём заявок на пополнение: 1 — открыт, 0 — форма видна, но кнопка неактивна и сервер заявку не примет. */
     public const TOPUP_OPEN = 'topup_open';
 
+    /** Реквизиты продавца для публичной оферты (наименование, БИН, адрес, контакты) — вписываются в админке. */
+    public const SELLER_DETAILS = 'seller_details';
+
+    /** Редакция оферты: меняйте дату, когда меняется текст resources/views/shop/offer.blade.php. */
+    public const OFFER_VERSION = '2026-12-07';
+
     public const TOPUP_CLOSED_MESSAGE = 'Приём заявок временно недоступен. Попробуйте позже.';
 
     public const DEFAULTS = [
@@ -42,6 +48,11 @@ class Setting extends Model
     public static function get(string $key): ?string
     {
         return static::find($key)?->value ?? (isset(self::DEFAULTS[$key]) ? (string) self::DEFAULTS[$key] : null);
+    }
+
+    public static function sellerDetails(): string
+    {
+        return trim((string) static::find(self::SELLER_DETAILS)?->value);
     }
 
     public static function topUpOpen(): bool

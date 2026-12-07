@@ -404,13 +404,13 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
     text('Нужные вещи для вас', size: 32, bold: true),
     const SizedBox(height: 12),
     text(
-      'Соберите корзину. Вы сможете оплатить со счёта Dosmart или отправить заявку для оплаты родственником.',
+      'Соберите корзину. Вы сможете оплатить с авансового счёта или отправить заявку для оплаты родственником.',
     ),
     const SizedBox(height: 12),
     text('Доставка — 3 000 ₸', size: 20, bold: true),
     text('Заявки обрабатываются с 17:00 до 21:00 по времени Казахстана.'),
     const SizedBox(height: 20),
-    // Первый выбор: войти в кабинет (счёт, лимит, покупка со счёта)
+    // Первый выбор: войти в кабинет (авансовый счёт, лимит, покупка с авансового счёта)
     // или сразу в каталог — заказ, который оплатит родственник.
     SizedBox(
       height: 72,
@@ -440,7 +440,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
     ),
     const SizedBox(height: 8),
     text(
-      'В кабинете — ваш счёт и лимит, покупка со счёта и заказ через родственника. '
+      'В кабинете — авансовый счёт и лимит, покупка с авансового счёта и заказ через родственника. '
       'Без входа можно собрать заказ, который оплатит родственник.',
       size: 14,
     ),
@@ -719,7 +719,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
             });
           },
           child: Text(
-            walletMode ? 'Оплатит родственник' : 'Купить со счёта Dosmart',
+            walletMode ? 'Оплатит родственник' : 'Купить с авансового счёта',
           ),
         ),
       if (walletMode)
@@ -888,8 +888,8 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
     if (!store.walletSignedIn || profile == null) {
       return [
         text(
-          'Чтобы купить со счёта, войдите в личный кабинет. '
-          'Пополнить счёт можно заявлением в учреждении или через родственников.',
+          'Чтобы купить с авансового счёта, войдите в личный кабинет. '
+          'Авансовый счёт пополняет родственник на сайте dos-mart.kz.',
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
@@ -907,18 +907,18 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
     final needSquad = (profile.squad ?? '').isEmpty;
     return [
       text(profile.fullName, bold: true),
-      text('Счёт: ${money(profile.balanceMinor)}'),
+      text('Авансовый счёт: ${money(profile.balanceMinor)}'),
       text(
         remaining == null
             ? 'Лимит на покупки: без ограничения'
             : 'Остаток лимита на товары: ${money(remaining)}',
       ),
       text('Доставка: ${money(profile.deliveryMinor)} — в лимит не входит'),
-      text('К списанию со счёта: ${money(total)}', bold: true),
+      text('К списанию с авансового счёта: ${money(total)}', bold: true),
       if (!enough && !store.frozen)
         text(
           withinLimit
-              ? 'На счёте недостаточно денег для этой корзины.'
+              ? 'На авансовом счёте недостаточно денег для этой корзины.'
               : 'Товары в корзине превышают остаток лимита на этот месяц.',
         ),
       if (needSquad)
@@ -955,7 +955,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
                 }
               }
             : null,
-        child: Text(store.frozen ? 'Повторить отправку' : 'Оплатить со счёта'),
+        child: Text(store.frozen ? 'Повторить отправку' : 'Оплатить с авансового счёта'),
       ),
       if (store.error != null) text(store.error!, bold: true),
     ];
@@ -1357,7 +1357,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
       title: const Text('Согласие на обработку данных'),
       content: const Text(
         'Магазин Dosmart хранит ваши ФИО, дату рождения, отряд, учреждение, '
-        'счёт и покупки, чтобы вести личный кабинет. Сотрудник магазина '
+        'авансовый счёт и покупки, чтобы вести личный кабинет. Сотрудник магазина '
         'проверит данные до первой покупки. Отозвать согласие можно через '
         'сотрудника магазина.',
         style: TextStyle(fontSize: 16),
@@ -1469,7 +1469,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
           const SizedBox(height: 12),
           panel(
             text(
-              'Ждёт проверки сотрудником. Покупки со счёта откроются после '
+              'Ждёт проверки сотрудником. Покупки с авансового счёта откроются после '
               'проверки, заказ через родственника — уже сейчас.',
               size: 15,
             ),
@@ -1481,7 +1481,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               metric(
-                'Счёт',
+                'Авансовый счёт',
                 money(profile.balanceMinor),
                 hint: 'Можно потратить в магазине',
                 tint: softGreen,
@@ -1519,7 +1519,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
           children: [
             action(
               Icons.account_balance_wallet_outlined,
-              'Купить со счёта',
+              'Купить с авансового счёта',
               () {
                 setState(() {
                   walletMode = true;
@@ -1835,7 +1835,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
     if (receipt != null) {
       return centered([
         const Icon(Icons.check_circle_outline, size: 80, color: ink),
-        text('Заказ оплачен со счёта', size: 30, bold: true),
+        text('Заказ оплачен с авансового счёта', size: 30, bold: true),
         text('Номер: ${receipt.orderNumber}'),
         text('Списано с доставкой: ${money(receipt.totalMinor)}'),
         const SizedBox(height: 24),

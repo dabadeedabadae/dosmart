@@ -23,7 +23,7 @@
         <span class="brand-caption">Для тех,<br>кто вам дорог</span>
         <div class="header-spacer"></div>
         <a class="header-catalog account-link" href="{{ route('shop.index') }}#catalog">Каталог</a>
-        <a class="header-catalog account-link" href="{{ route('topup.form') }}">Пополнить счёт</a>
+        <a class="header-catalog account-link" href="{{ route('topup.form') }}">Авансовый счёт</a>
         <a class="header-catalog account-link" href="{{ route('letters.form') }}">Письмо</a>
         <a href="{{ route('shop.cart') }}" class="cart-btn" id="cart-btn">
             <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -44,7 +44,7 @@
 
 <footer class="store-footer"><div class="container">
     <div><a class="logo footer-logo" href="{{ route('shop.index') }}">@include('shop.partials.logo')</a><p>Обычные покупки. Важная забота.</p></div>
-    <div class="footer-links"><a href="{{ route('shop.index') }}">Каталог товаров</a><a href="{{ route('topup.form') }}">Пополнить счёт</a><a href="{{ route('letters.form') }}">Написать письмо</a></div>
+    <div class="footer-links"><a href="{{ route('shop.index') }}">Каталог товаров</a><a href="{{ route('topup.form') }}">Авансовый счёт</a><a href="{{ route('letters.form') }}">Написать письмо</a><a href="{{ route('offer') }}">Публичная оферта</a></div>
     <div class="footer-links">
         @if(config('consumer.preview') || config('consumer.published'))
             <a href="{{ route('shop.help') }}">{{ trans('consumer.title', locale: 'ru') }}</a>

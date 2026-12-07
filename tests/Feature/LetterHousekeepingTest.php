@@ -57,7 +57,7 @@ class LetterHousekeepingTest extends TestCase
         $first = $this->letter();
         $second = $this->letter();
         $this->post('/topup', ['institution_id' => $this->institution->id, 'prisoner_name' => 'Абашкин Александр Александрович',
-            'sender_name' => 'Абашкина Мария', 'sender_phone' => '+7 705 621 8748', 'amount' => 10000, 'rules' => '1'])->assertRedirect('/topup');
+            'sender_name' => 'Абашкина Мария', 'sender_phone' => '+7 705 621 8748', 'amount' => 10000, 'rules' => '1', 'offer' => '1'])->assertRedirect('/topup');
         $deposit = DepositRequest::firstOrFail();
         $order = $this->order();
         $this->actingAs($user);
