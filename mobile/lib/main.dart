@@ -11,6 +11,7 @@ import 'models.dart';
 import 'store.dart';
 import 'phone_formatter.dart';
 import 'tablet_storage.dart';
+import 'voice_panel.dart';
 
 const ink = Color(0xFF123F75);
 const brandGreen = Color(0xFF287C4A);
@@ -1861,6 +1862,10 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
           'Свяжитесь с родственником через Soilephone. Сообщите номер заявки и попросите дождаться обращения магазина. Данные формы уже очищены.',
         ),
       ),
+      if (store.sent != null) ...[
+        const SizedBox(height: 24),
+        VoicePanel(api: store.api, order: store.sent!, onActivity: touch),
+      ],
       const SizedBox(height: 24),
       FilledButton(
         onPressed: finish,

@@ -160,6 +160,21 @@ class ShopApi {
   ]) async =>
       await request(path, body: body, token: token) as Map<String, dynamic>;
 
+  /// Голосовое родственнику после заявки: m4a до 30 секунд. Возвращает текст для экрана.
+  Future<String> sendVoice(
+    ShopSubmission order,
+    List<int> audio,
+    int seconds,
+  ) async {
+    final data = await _post('/api/v1/tablet/voice', {
+      'order_number': order.rawOrderNumber,
+      'voice_token': order.voiceToken,
+      'duration': seconds,
+      'audio': base64Encode(audio),
+    });
+    return (data['message'] as String?) ?? 'Голосовое отправлено.';
+  }
+
   Future<TabletInfo> setupTablet(String code) async {
     final data = await _post('/api/v1/tablet/setup', {'code': code});
     final institution = data['institution'] as Map<String, dynamic>;

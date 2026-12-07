@@ -10,6 +10,46 @@ import 'package:shop/store.dart';
 import 'package:shop/tablet_storage.dart';
 
 void main() {
+  test('voice goes to the tablet endpoint with the order key', () async {
+    final order = ShopSubmission.fromJson({
+      'order_number': 'DOS-0f8fad5b-d9cb-469f-a165-70867728950e',
+      'display_order_number': '2612001',
+      'subtotal': '800.00',
+      'voice_token': 'a' * 64,
+    });
+    expect(order.orderNumber, '2612001');
+    expect(order.voiceToken, 'a' * 64);
+    late http.Request sent;
+    final api = ShopApi(
+      client: MockClient((r) async {
+        sent = r;
+        return http.Response(
+          jsonEncode({
+            'status': 'delivered',
+            'message': 'Голосовое отправлено родственнику в Сойлефон.',
+          }),
+          201,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+    final message = await api.sendVoice(order, [0, 0, 0, 24], 12);
+    expect(message, 'Голосовое отправлено родственнику в Сойлефон.');
+    expect(sent.url.path, '/api/v1/tablet/voice');
+    final body = jsonDecode(sent.body) as Map<String, dynamic>;
+    expect(body['order_number'], 'DOS-0f8fad5b-d9cb-469f-a165-70867728950e');
+    expect(body['duration'], 12);
+    expect(base64Decode(body['audio'] as String), [0, 0, 0, 24]);
+    // Старый сервер без ключа — панели голосового нет.
+    expect(
+      ShopSubmission.fromJson({
+        'order_number': '2612001',
+        'subtotal': 1,
+      }).voiceToken,
+      isNull,
+    );
+  });
+
   test(
     'unknown result retries the identical guest request and clears PII on success',
     () async {

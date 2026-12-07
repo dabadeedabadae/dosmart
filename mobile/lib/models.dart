@@ -76,9 +76,15 @@ class ShopCartLine {
 class ShopSubmission {
   final String orderNumber;
   final int subtotalMinor;
+
+  /// Внутренний номер заявки и ключ — для голосового родственнику. Старый сервер их не присылает.
+  final String? rawOrderNumber;
+  final String? voiceToken;
   const ShopSubmission({
     required this.orderNumber,
     required this.subtotalMinor,
+    this.rawOrderNumber,
+    this.voiceToken,
   });
   factory ShopSubmission.fromJson(Map<String, dynamic> json) {
     final number =
@@ -91,6 +97,14 @@ class ShopSubmission {
     return ShopSubmission(
       orderNumber: number,
       subtotalMinor: (num.parse(json['subtotal'].toString()) * 100).round(),
+      rawOrderNumber: json['order_number'] is String
+          ? json['order_number'] as String
+          : null,
+      voiceToken:
+          json['voice_token'] is String &&
+              (json['voice_token'] as String).length == 64
+          ? json['voice_token'] as String
+          : null,
     );
   }
 }
