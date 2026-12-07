@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PrisonerAccountController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\TerminalOrderController;
+use App\Http\Controllers\Api\VoiceMessageController;
 use App\Http\Controllers\Shop\PilotController;
 use App\Http\Middleware\AuthenticateTerminalSession;
 use App\Http\Middleware\RequirePrisonerTerminal;
@@ -62,6 +63,10 @@ Route::prefix('v1')->middleware(RequirePrisonerTerminal::class)->controller(Pris
         Route::post('/family-code/disable', 'disableFamilyCode')->middleware('throttle:prisoner-tablet');
     });
 });
+
+// Голосовое родственнику после заявки — только с планшета учреждения (тот же шлюз, что у кабинета).
+Route::post('/v1/tablet/voice', [VoiceMessageController::class, 'store'])
+    ->middleware([RequirePrisonerTerminal::class, 'throttle:prisoner-tablet']);
 
 // Mobile terminal: validate its existing user session on the trusted identity server.
 Route::middleware(['throttle:30,1', AuthenticateTerminalSession::class])->group(function () {

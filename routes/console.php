@@ -35,6 +35,12 @@ Artisan::command('letters:prune', function () {
 })->purpose('Удалить текст и фото писем старше 90 дней');
 Schedule::command('letters:prune')->dailyAt('03:20')->timezone('Asia/Almaty')->withoutOverlapping();
 
+// Голосовые в Сойлефон: повторяем недоставленные (нет связи, Сойлефон ещё не подключён).
+Artisan::command('voices:retry', function (App\Services\SoilephoneVoice $soilephone) {
+    $this->info('Голосовых обработано: '.$soilephone->retryPending());
+})->purpose('Повторить отправку голосовых в Сойлефон');
+Schedule::command('voices:retry')->everyFiveMinutes()->withoutOverlapping();
+
 Artisan::command('admin:create {username}', function () {
     $username = $this->argument('username');
     if (! preg_match('/^[a-zA-Z0-9_.-]{3,50}$/', $username)) {

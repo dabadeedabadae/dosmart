@@ -35,6 +35,12 @@ return [
         ],
     ],
 
+    // Голосовые осуждённых родственникам: отправка в Сойлефон (адрес и общий секрет — только в .env).
+    'soilephone' => [
+        'url' => env('SOILEPHONE_URL', ''),
+        'voice_secret' => env('SOILEPHONE_VOICE_SECRET', ''),
+    ],
+
     'telegram' => [
         'token'   => env('TELEGRAM_BOT_TOKEN'),
         'chat_id' => env('TELEGRAM_CHAT_ID'),

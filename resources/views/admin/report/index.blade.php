@@ -65,6 +65,12 @@
         <div class="stat-value">{{ $activeProducts }}</div>
         <div class="stat-trend neutral">{{ $newProducts }} новых за эту неделю</div>
     </div>
+
+    <div class="card stat-card">
+        <div class="stat-label">Голосовые в Сойлефон за {{ $voices['month'] }}</div>
+        <div class="stat-value">{{ $voices['this'] }}</div>
+        <div class="stat-trend neutral">За {{ $voices['last_month'] }}: {{ $voices['last'] }}. Доставленные — для оплаты Сойлефону</div>
+    </div>
 </div>
 
 {{-- Bar chart --}}

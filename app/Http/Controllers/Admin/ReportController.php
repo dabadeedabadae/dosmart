@@ -65,7 +65,18 @@ class ReportController extends Controller
         // Recent orders
         $recentOrders = Order::latest()->limit(5)->get();
 
+        // Голосовые в Сойлефон: доставленные по календарным месяцам (Алматы) — для расчётов с Сойлефоном.
+        $month = Carbon::now('Asia/Almaty')->startOfMonth();
+        $voices = [
+            'this' => \App\Models\VoiceMessage::where('status', 'delivered')->where('delivered_at', '>=', $month->copy()->utc())->count(),
+            'last' => \App\Models\VoiceMessage::where('status', 'delivered')
+                ->whereBetween('delivered_at', [$month->copy()->subMonth()->utc(), $month->copy()->utc()])->count(),
+            'month' => $month->format('m.Y'),
+            'last_month' => $month->copy()->subMonth()->format('m.Y'),
+        ];
+
         return view('admin.report.index', compact(
+            'voices',
             'period',
             'totalOrders', 'revenue', 'avgOrder',
             'prevOrders', 'prevRevenue', 'prevAvg',

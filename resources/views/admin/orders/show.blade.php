@@ -140,6 +140,12 @@
                     <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:2px">Создан</div>
                     <div style="font-size:13px;color:var(--text-secondary)">{{ $order->created_at->format('d.m.Y H:i') }}</div>
                 </div>
+                @if($voice = \App\Models\VoiceMessage::where('order_id', $order->id)->first())
+                <div>
+                    <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:2px">Голосовое родственнику</div>
+                    <div style="font-size:13px">{{ $voice->duration_sec }} с — {{ $voice->statusLabel() }}@if($voice->delivered_at), {{ $voice->delivered_at->timezone('Asia/Almaty')->format('d.m.Y H:i') }}@endif</div>
+                </div>
+                @endif
                 @if($order->kaspi_transaction_id)
                 <div>
                     <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:2px">Kaspi ID</div>

@@ -49,6 +49,8 @@ class GuestOrderController extends Controller
 
         return response()->json([
             'order_number' => $order->getRawOriginal('order_number'), 'display_order_number' => $order->order_number, 'status' => $order->status, 'subtotal' => $order->subtotal,
+            // Ключ для голосового родственнику (POST /api/v1/tablet/voice); без шлюза планшета он бесполезен.
+            'voice_token' => \App\Models\VoiceMessage::tokenFor($order),
         ], 201)->header('Cache-Control', 'no-store');
     }
 }
