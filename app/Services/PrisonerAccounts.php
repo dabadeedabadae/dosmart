@@ -334,13 +334,15 @@ class PrisonerAccounts
      */
     public function recipientByName(int $institutionId, string $name)
     {
-        $name = Prisoner::normalizeName($name);
+        // Казахские буквы считаем русскими: на планшете пишут «Ғани», в списке учреждения «Гани».
+        $plain = fn (string $s): string => self::kazakhAsRussian(Prisoner::normalizeName($s));
+        $name = $plain($name);
         if (mb_strlen($name) < 3) {
             return collect();
         }
 
         $all = Prisoner::where('institution_id', $institutionId)->get(['id', 'full_name']);
-        $exact = $all->filter(fn (Prisoner $p) => Prisoner::normalizeName($p->full_name) === $name)->values();
+        $exact = $all->filter(fn (Prisoner $p) => $plain($p->full_name) === $name)->values();
         if ($exact->isNotEmpty() || mb_strlen($name) < 10) {
             return $exact;
         }
@@ -349,11 +351,17 @@ class PrisonerAccounts
         // и не больше 2 отличий. Вилков и Волков так не спутаются. Если похожих несколько — вернутся все.
         $folded = self::foldName($name);
 
-        return $all->filter(function (Prisoner $p) use ($name, $folded) {
-            $other = Prisoner::normalizeName($p->full_name);
+        return $all->filter(function (Prisoner $p) use ($name, $folded, $plain) {
+            $other = $plain($p->full_name);
 
             return self::foldName($other) === $folded && self::letterDistance($name, $other) <= 2;
         })->values();
+    }
+
+    /** Казахские буквы → ближайшие русские (ә→а, ғ→г, қ→к, ң→н, ө→о, ұ/ү→у, һ→х, і→и). */
+    public static function kazakhAsRussian(string $normalized): string
+    {
+        return strtr($normalized, ['ә' => 'а', 'ғ' => 'г', 'қ' => 'к', 'ң' => 'н', 'ө' => 'о', 'ұ' => 'у', 'ү' => 'у', 'һ' => 'х', 'і' => 'и']);
     }
 
     /** ФИО без различий в часто путаемых буквах: о→а, ё/э→е, ы/й→и, без ь/ъ, двойные буквы — одной. */

@@ -35,6 +35,12 @@ class RecipientTypoTest extends TestCase
         $this->assertSame([], $find('Вулков Александр Николаевич'));
         $this->assertSame([$volkov->id], $find('Валков Александр Никалаевич'));
         $this->assertSame([], $find('Сакиев Равиль Магумедович'));
+        // Казахские буквы на планшете = русские в списке, и наоборот.
+        $gani = $make('Сайдулла Гани');
+        $this->assertSame([$gani->id], $find('Сайдулла Ғани'));
+        $kuan = $make('Қуанышбек Әділұлы Серікұлы');
+        $this->assertSame([$kuan->id], $find('Куанышбек Адилулы Серикулы'));
+        $this->assertSame([$kuan->id], $find('Қуанышбек Әділұлы Серікұлы'));
         $this->assertSame([], $find('Сакиев Равиль'));
         $this->assertSame([], $find('Bакиев Равиль Магамедович'));
         // Точное совпадение важнее похожих; двое похожих — оба (сайт попросит написать в WhatsApp).
