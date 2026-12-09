@@ -58,7 +58,7 @@ class TopUpController extends Controller
         ], [
             'offer.accepted' => 'Подтвердите, что согласны с публичной офертой.',
             'sender_phone.regex' => 'Укажите номер WhatsApp в формате +7 705 621 8748.',
-            'rules.accepted' => 'Подтвердите, что согласны с правилами пополнения.',
+            'rules.accepted' => 'Подтвердите, что согласны с условиями.',
             'amount.min' => 'Минимальная сумма — 500 ₸.',
             'sender_name.required' => 'Укажите ваши ФИО.',
         ]);
@@ -74,10 +74,10 @@ class TopUpController extends Controller
             $room = $accounts->relativeTopUpRoom($prisoner);
             $amount = PrisonerAccounts::minor($data['amount']);
             if ($room['count_left'] === 0) {
-                throw ValidationException::withMessages(['amount' => 'В этом месяце уже есть 2 пополнения — больше по закону нельзя (ст. 108 УИК РК).']);
+                throw ValidationException::withMessages(['amount' => 'В этом месяце уже внесено 2 аванса — больше по закону нельзя (ст. 108 УИК РК).']);
             }
             if ($room['amount_left_minor'] !== null && $amount > $room['amount_left_minor']) {
-                throw ValidationException::withMessages(['amount' => 'Можно пополнить не больше чем на '.number_format($room['amount_left_minor'] / 100, 0, ',', ' ').' ₸ в этом месяце (ст. 108 УИК РК).']);
+                throw ValidationException::withMessages(['amount' => 'Можно внести не больше '.number_format($room['amount_left_minor'] / 100, 0, ',', ' ').' ₸ в этом месяце (ст. 108 УИК РК).']);
             }
 
             return $prisoner->depositRequests()->create([

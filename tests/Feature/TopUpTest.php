@@ -37,8 +37,8 @@ class TopUpTest extends TestCase
 
     public function test_relative_tops_up_by_name_with_rules_and_sees_only_the_remaining_limit(): void
     {
-        $this->get('/topup')->assertOk()->assertSee('Правила пополнения')->assertSee('ст. 108 УИК РК')->assertDontSee('Код');
-        $this->get('/shop')->assertSee('Пополнить авансовый счёт');
+        $this->get('/topup')->assertOk()->assertSee('Условия')->assertDontSee('пополн')->assertSee('ст. 108 УИК РК')->assertDontSee('Код');
+        $this->get('/shop')->assertSee('Внести аванс');
 
         $check = fn (string $name) => $this->postJson('/topup/check', ['institution_id' => $this->institution->id, 'prisoner_name' => $name]);
         $check('Нет Такого Человека')->assertOk()->assertExactJson(['found' => false, 'namesakes' => false]);
@@ -88,7 +88,7 @@ class TopUpTest extends TestCase
     {
         \App\Models\Setting::put(\App\Models\Setting::TOPUP_OPEN, '0');
         // Кнопка на главной и форма остаются — просто «Оставить заявку» неактивна.
-        $this->get('/shop')->assertSee('Пополнить авансовый счёт');
+        $this->get('/shop')->assertSee('Внести аванс');
         $this->get('/topup')->assertOk()->assertSee('Оставить заявку')->assertSee('disabled data-closed="1"', false)
             ->assertSee('Приём заявок временно недоступен');
         // В обход кнопки сервер тоже не примет.
@@ -121,9 +121,9 @@ class TopUpTest extends TestCase
 
     public function test_offer_page_and_consent_is_required_and_recorded(): void
     {
-        $this->get('/offer')->assertOk()->assertSee('Публичная оферта об авансовом счёте')->assertSee('Реквизиты уточняются');
+        $this->get('/offer')->assertOk()->assertSee('Договор розничной купли-продажи товаров с предоплатой')->assertSee('Реквизиты уточняются');
         $this->get('/shop')->assertSee('Публичная оферта');
-        $this->get('/topup')->assertSee('публичной оферты')->assertSee('Пополнить авансовый счёт');
+        $this->get('/topup')->assertSee('публичной оферты')->assertSee('Внести аванс');
         $this->post('/topup', $this->form(['offer' => null]))->assertSessionHasErrors(['offer' => 'Подтвердите, что согласны с публичной офертой.']);
         $this->assertSame(0, DepositRequest::count());
         $this->post('/topup', $this->form())->assertRedirect('/topup');

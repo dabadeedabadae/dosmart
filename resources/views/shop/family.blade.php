@@ -37,7 +37,7 @@
     </section>
 
     <section class="form-card family-card">
-        <h2>Пополнить авансовый счёт</h2>
+        <h2>Внести аванс</h2>
         <p class="form-hint">Заполните заявку, затем оплатите через Kaspi. Деньги зачисляются после проверки сотрудником. Учреждение может ограничивать число и сумму переводов в месяц — если перевод нельзя зачислить, магазин свяжется с вами и вернёт деньги.</p>
         @if($errors->any())<div class="form-errors" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
         <form method="post" action="{{ route('family.deposit') }}">

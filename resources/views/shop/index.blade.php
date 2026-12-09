@@ -13,8 +13,8 @@
     <div class="hero-visual"><img src="{{ asset('images/grocery-bag.svg') }}" alt="Бумажная сумка с хлебом, молоком и чаем" width="540" height="440"><span class="parcel-note">В каждой посылке —<br><em>немного дома.</em></span></div>
 </section>
 <section class="order-shortcut" aria-labelledby="services-title">
-    <div class="shortcut-heading"><span class="shortcut-icon" aria-hidden="true">✉</span><div><h2 id="services-title">Письмо и авансовый счёт</h2><p>Напишите письмо — DoSmart напечатает и доставит его в учреждение. Или пополните свой авансовый счёт — с него оплачиваются покупки вашего близкого на планшете.</p></div></div>
-    <div class="code-fields"><a class="btn btn-primary" href="{{ route('letters.form') }}">Написать письмо</a><a class="btn btn-ghost" href="{{ route('topup.form') }}">Пополнить авансовый счёт</a></div>
+    <div class="shortcut-heading"><span class="shortcut-icon" aria-hidden="true">✉</span><div><h2 id="services-title">Письмо и аванс за заказы</h2><p>Напишите письмо — DoSmart напечатает и доставит его в учреждение. Или внесите аванс (предоплату) за заказы, которые ваш близкий оформит на планшете.</p></div></div>
+    <div class="code-fields"><a class="btn btn-primary" href="{{ route('letters.form') }}">Написать письмо</a><a class="btn btn-ghost" href="{{ route('topup.form') }}">Внести аванс</a></div>
 </section>
 <section class="order-shortcut" aria-labelledby="code-title">
     <div class="shortcut-heading"><span class="shortcut-icon" aria-hidden="true">↗</span><div><h2 id="code-title">Уже получили код корзины?</h2><p>Введите его здесь — все выбранные товары уже внутри.</p></div></div>

@@ -889,7 +889,7 @@ class _ShopHomeState extends State<ShopHome> with WidgetsBindingObserver {
       return [
         text(
           'Чтобы купить с авансового счёта, войдите в личный кабинет. '
-          'Авансовый счёт пополняет родственник на сайте dos-mart.kz.',
+          'Аванс за заказы вносит родственник на сайте dos-mart.kz.',
         ),
         const SizedBox(height: 12),
         FilledButton.icon(

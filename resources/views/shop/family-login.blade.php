@@ -6,7 +6,7 @@
 <div class="checkout-wrap family" style="max-width:620px">
     <span class="family-kicker">Для родственников</span>
     <h1>Авансовый счёт и лимиты</h1>
-    <p class="intro">Попросите родственника открыть на планшете Dosmart «Личный кабинет → Настройки» и продиктовать вам код из 6 цифр. Введите его вместе с фамилией родственника — и увидите авансовый счёт и лимит на покупки, а также сможете попросить пополнение.</p>
+    <p class="intro">Попросите родственника открыть на планшете Dosmart «Личный кабинет → Настройки» и продиктовать вам код из 6 цифр. Введите его вместе с фамилией родственника — и увидите авансовый счёт и лимит на покупки, а также сможете внести аванс.</p>
     @if($errors->any())<div class="form-errors" role="alert">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <form method="post" action="{{ route('family.enter') }}" class="form-card family-card">
         @csrf
@@ -20,6 +20,6 @@
         <label class="family-check"><input type="checkbox" name="remember" value="1" checked> Запомнить на этом телефоне на 30 дней</label>
         <button class="btn btn-primary btn-lg btn-block">Открыть</button>
     </form>
-    <p class="form-hint">Код не даёт права покупать или тратить деньги — только смотреть авансовый счёт, лимит и отправить просьбу о пополнении. На чужом телефоне снимите галочку «Запомнить».</p>
+    <p class="form-hint">Код не даёт права покупать или тратить деньги — только смотреть авансовый счёт, лимит и внести аванс. На чужом телефоне снимите галочку «Запомнить».</p>
 </div>
 @endsection
