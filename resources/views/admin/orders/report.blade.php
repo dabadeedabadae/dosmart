@@ -3,9 +3,13 @@
 @section('content')
 <div class="page-header"><h1 class="page-title">Сводка и закупка</h1><a href="{{ route('admin.orders.index') }}">Все заявки</a></div>
 <form method="get" class="card" style="padding:20px;display:flex;gap:16px;flex-wrap:wrap;align-items:end">
-<label>Дата (Казахстан)<input class="form-control" type="date" name="date" value="{{ $date }}" required></label>
-<label>Какие заявки показать<select class="form-control" name="scope"><option value="created" @selected($scope === 'created')>Поступившие в этот день</option><option value="activity" @selected($scope === 'activity')>Со сменой статуса в этот день</option></select></label>
-<label>Статус<select class="form-control" name="status"><option value="">Все статусы</option>@foreach($statuses as $key => $label)<option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>@endforeach</select></label><button class="btn btn-primary">Показать</button>
+<label>С (Казахстан)<input class="form-control" type="date" name="from" value="{{ $from }}" required></label>
+<label>По<input class="form-control" type="date" name="to" value="{{ $to }}" required></label>
+<label>Какие заявки показать<select class="form-control" name="scope"><option value="created" @selected($scope === 'created')>Поступившие за период</option><option value="activity" @selected($scope === 'activity')>Со сменой статуса за период</option></select></label>
+<label>Статус<select class="form-control" name="status"><option value="">Все статусы</option>@foreach($statuses as $key => $label)<option value="{{ $key }}" @selected($status === $key)>{{ $label }}</option>@endforeach</select></label>
+<label class="purchase-choice"><input type="checkbox" name="hide_paid" value="1" @checked($hidePaid)><span>Скрыть оплаченные</span></label>
+<label class="purchase-choice"><input type="checkbox" name="hide_done" value="1" @checked($hideDone)><span>Скрыть обработанные<br><small>собирается, в доставке, доставлено, отменено, возврат</small></span></label>
+<button class="btn btn-primary">Показать</button>
 </form>
 <p style="margin:16px 0">Состояние заявок показано на текущий момент. «Оплачены» и «Доставлены» могут пересекаться. Сообщение клиента об оплате не считается подтверждённым платежом.</p>
 @php($tg = fn ($v) => number_format((float) $v, 0, ',', ' ').' ₸')
@@ -13,21 +17,21 @@
 <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px">@foreach($money as $label => $value)<div class="card" style="padding:16px;min-width:170px"><strong style="font-size:22px;white-space:nowrap">{{ $tg($value) }}</strong><div>{{ $label }}</div></div>@endforeach</div>
 <form method="get" action="{{ route('admin.orders.report') }}#shopping" id="purchase-selection">
 <input type="hidden" name="status" value="{{ $status }}">
-<input type="hidden" name="date" value="{{ $date }}"><input type="hidden" name="scope" value="{{ $scope }}">
-<div class="card" style="padding:20px;margin-bottom:20px"><h2>Заявки за {{ \Carbon\Carbon::parse($date)->format('d.m.Y') }}</h2>
+<input type="hidden" name="from" value="{{ $from }}"><input type="hidden" name="to" value="{{ $to }}"><input type="hidden" name="scope" value="{{ $scope }}">@if($hidePaid)<input type="hidden" name="hide_paid" value="1">@endif @if($hideDone)<input type="hidden" name="hide_done" value="1">@endif
+<div class="card" style="padding:20px;margin-bottom:20px"><h2>Заявки за {{ \Carbon\Carbon::parse($from)->format('d.m.Y') }}@if($to !== $from) – {{ \Carbon\Carbon::parse($to)->format('d.m.Y') }}@endif</h2>
 <p>Можно выбрать любые заявки из текущей выборки. Оператор сам проверяет статусы и состав. Формирование списка не меняет заявки.</p>
 <div class="purchase-toolbar"><label><input type="checkbox" id="select-all"> Выбрать все доступные</label><strong id="selection-count" aria-live="polite">Выбрано: {{ $selected->count() }}</strong><button type="button" class="btn btn-ghost" id="clear-selection">Снять выделение</button></div>
 <p class="form-hint">Нажмите на строку или поставьте галочку. Доступны все статусы, включая неоплаченные и уже отправленные заявки.</p>
 
-<div class="table-wrap"><table><thead><tr><th>Закупить</th><th>Заявка</th><th>Получатель</th><th>Товары</th><th>Сумма</th><th>Статус</th><th>Оплата</th><th>Действия за день</th></tr></thead><tbody>
+<div class="table-wrap"><table><thead><tr><th>Закупить</th><th>Заявка</th><th>Получатель</th><th>Товары</th><th>Сумма</th><th>Статус</th><th>Оплата</th><th>Действия за период</th></tr></thead><tbody>
 @forelse($orders as $order)<tr class="purchase-row {{ $selected->contains($order->id) ? 'is-selected' : '' }}">
 <td><label class="purchase-choice"><input class="purchase-order" type="checkbox" name="orders[]" value="{{ $order->id }}" @checked($selected->contains($order->id)) aria-label="Выбрать заявку {{ $order->order_number }}"><span>Выбрать</span></label></td>
 <td><a href="{{ route('admin.orders.show', $order) }}" target="_blank" rel="noopener">{{ $order->order_number }}</a></td><td>{{ $order->prisoner_name }}<br>{{ $order->institution_name }} · Отряд {{ $order->squad_number ?: '—' }}</td><td style="white-space:nowrap">{{ $order->items->count() }} поз. · {{ $order->items->sum('quantity') }} шт.</td><td style="white-space:nowrap">{{ $tg($order->total) }}@if((float) $order->delivery_fee > 0)<br><small>доставка {{ $tg($order->delivery_fee) }}</small>@endif</td><td>{{ $order->status_label }}</td><td>{{ $order->payment_status_label }}</td>
-<td>@forelse($order->statusHistory as $event)<div>{{ $event->created_at->timezone('Asia/Almaty')->format('H:i') }} · {{ $event->comment }}</div>@empty — @endforelse</td></tr>
-@empty<tr><td colspan="8">За выбранный день заявок нет.</td></tr>@endforelse
+<td>@forelse($order->statusHistory as $event)<div>{{ $event->created_at->timezone('Asia/Almaty')->format($to !== $from ? 'd.m H:i' : 'H:i') }} · {{ $event->comment }}</div>@empty — @endforelse</td></tr>
+@empty<tr><td colspan="8">За выбранный период заявок нет.</td></tr>@endforelse
 </tbody></table></div><button class="btn btn-primary" id="build-shopping" style="margin-top:16px">Собрать список закупки</button></div>
 </form>
-<section class="card" id="shopping" style="padding:20px"><h2>Список закупки · {{ $date }}</h2>
+<section class="card" id="shopping" style="padding:20px"><h2>Список закупки · {{ \Carbon\Carbon::parse($from)->format('d.m.Y') }}@if($to !== $from) – {{ \Carbon\Carbon::parse($to)->format('d.m.Y') }}@endif</h2>
 @if($shoppingOrders->isNotEmpty())
 <p style="margin:12px 0"><strong>Заявки ({{ $shoppingOrders->count() }}):</strong> {{ $shoppingOrders->pluck('order_number')->implode(', ') }}</p>
 <p style="margin-bottom:12px">Курьер: ____________________ &nbsp; Дата закупки: ____________________</p>

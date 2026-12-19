@@ -13,19 +13,36 @@ class OrderReportController extends Controller
     {
         $data = $request->validate([
             'date' => 'nullable|date_format:Y-m-d',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+            'hide_paid' => 'nullable|boolean',
+            'hide_done' => 'nullable|boolean',
             'scope' => 'nullable|in:created,activity',
             'status' => 'nullable|in:new,pending,paid,checking,processing,delivering,delivered,cancelled,refunded',
             'orders' => 'nullable|array|max:500',
             'orders.*' => 'integer|distinct|min:1',
         ]);
-        $date = $data['date'] ?? CarbonImmutable::now('Asia/Almaty')->format('Y-m-d');
-        $start = CarbonImmutable::parse($date, 'Asia/Almaty')->startOfDay()->utc();
-        $end = $start->addDay();
+        // Период: from–to (несколько дней). Старый параметр date = один день.
+        $today = CarbonImmutable::now('Asia/Almaty')->format('Y-m-d');
+        $from = $data['from'] ?? $data['date'] ?? $today;
+        $to = $data['to'] ?? $data['date'] ?? $from;
+        if ($to < $from) $to = $from;
+        if (CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)) > 62) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['to' => 'Период — не больше 2 месяцев.']);
+        }
+        $date = $from;
+        $start = CarbonImmutable::parse($from, 'Asia/Almaty')->startOfDay()->utc();
+        $end = CarbonImmutable::parse($to, 'Asia/Almaty')->startOfDay()->addDay()->utc();
+        $hidePaid = (bool) ($data['hide_paid'] ?? false);
+        $hideDone = (bool) ($data['hide_done'] ?? false);
+        $doneStatuses = ['processing', 'delivering', 'delivered', 'cancelled', 'refunded'];
         $scope = $data['scope'] ?? 'created';
         $status = $data['status'] ?? '';
         $statuses = ['new'=>'Новая заявка', 'pending'=>'Ожидает оплаты', 'paid'=>'Оплачен', 'checking'=>'На проверке', 'processing'=>'Собирается', 'delivering'=>'В доставке', 'delivered'=>'Доставлено', 'cancelled'=>'Отменён', 'refunded'=>'Возврат'];
         $query = Order::query();
         if ($status !== '') $query->where('status', $status);
+        if ($hidePaid) $query->where('payment_status', '!=', 'paid');
+        if ($hideDone) $query->whereNotIn('status', $doneStatuses);
         if ($scope === 'activity') {
             $query->whereHas('statusHistory', fn ($q) => $q->where('created_at', '>=', $start)->where('created_at', '<', $end));
         } else {
@@ -70,7 +87,7 @@ class OrderReportController extends Controller
             'Возвраты' => $orders->where('payment_status', 'refunded')->count(),
             'Товаров, шт.' => $active->sum(fn ($o) => $o->items->sum('quantity')),
         ];
-        return response()->view('admin.orders.report', compact('orders', 'eligible', 'selected', 'shopping', 'shoppingOrders', 'shoppingTotals', 'money', 'stats', 'date', 'scope', 'status', 'statuses'))
+        return response()->view('admin.orders.report', compact('from', 'to', 'hidePaid', 'hideDone', 'orders', 'eligible', 'selected', 'shopping', 'shoppingOrders', 'shoppingTotals', 'money', 'stats', 'date', 'scope', 'status', 'statuses'))
             ->header('Cache-Control', 'private, no-store');
     }
 }
