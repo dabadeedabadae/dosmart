@@ -52,7 +52,18 @@ class Setting extends Model
 
     public static function sellerDetails(): string
     {
-        return trim((string) static::find(self::SELLER_DETAILS)?->value);
+        $own = trim((string) static::find(self::SELLER_DETAILS)?->value);
+        if ($own !== '') return $own;
+        // Иначе — те же реквизиты, что на странице «О продавце» (настройки сервера).
+        $s = (array) config('consumer.seller');
+        $lines = array_filter([
+            $s['name'] ?? null,
+            $s['registration'] ?? null,
+            filled($s['address_ru'] ?? null) ? 'Адрес: '.$s['address_ru'] : null,
+            filled($s['phone'] ?? null) ? 'Телефон: '.$s['phone'] : null,
+            filled($s['email'] ?? null) ? 'E-mail: '.$s['email'] : null,
+        ], fn ($v) => is_string($v) && trim($v) !== '');
+        return count($lines) >= 2 ? implode("\n", array_map('trim', $lines)) : '';
     }
 
     public static function topUpOpen(): bool

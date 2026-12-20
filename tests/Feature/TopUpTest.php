@@ -131,4 +131,12 @@ class TopUpTest extends TestCase
         $this->assertSame(\App\Models\Setting::OFFER_VERSION, $deposit->offer_version);
         $this->assertNotNull($deposit->offer_accepted_at);
     }
+
+    public function test_offer_uses_seller_page_details_when_admin_field_is_empty(): void
+    {
+        config(['consumer.seller' => ['name' => 'ИП Тестовый', 'registration' => 'ИИН 000000000001', 'address_ru' => 'г. Тест, ул. Тест 1', 'phone' => '+7 700 000 0000', 'email' => 'test@example.com']]);
+        $this->get('/offer')->assertOk()->assertSee('ИП Тестовый')->assertSee('ИИН 000000000001')->assertSee('Адрес: г. Тест, ул. Тест 1')->assertDontSee('Реквизиты уточняются');
+        config(['consumer.seller' => []]);
+        $this->get('/offer')->assertOk()->assertSee('Реквизиты уточняются');
+    }
 }
